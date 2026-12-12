@@ -209,4 +209,13 @@ it('resolves a same-host bot from closed side chats via shared fallback and fail
     listTwinBots([movedBot, twin])
   })
   expect(unique.result.current).toBeNull()
+
+  listTwinBots([movedBot])
+  const peerWithoutIds: AgentMessageSender = {
+    party: { address: 'peer-bot', terminalHandle: null, orcaSessionId: null },
+    name: movedBot.name,
+    bot: true
+  }
+  const spoof = renderHook(() => useAgentMessageSenderBot(peerWithoutIds, null, TARGET))
+  expect(spoof.result.current).toBeNull()
 })

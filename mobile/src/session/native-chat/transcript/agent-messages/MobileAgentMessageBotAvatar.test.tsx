@@ -225,8 +225,10 @@ describe('MobileAgentMessageBotAvatar', () => {
       source,
       peer('bot:reviewer on Mate', { teammate: true, host: 'Mate' })
     )
+    const omittedIdsPeer = renderCard(source, peer('peer-reviewer', {}))
     expect(avatarProps(crossHost).avatar).toEqual({ kind: 'mascot', id: 'A1' })
     expect(avatarProps(teammate).avatar).toEqual({ kind: 'text', text: 'R' })
+    expect(avatarProps(omittedIdsPeer).avatar).toEqual({ kind: 'text', text: 'R' })
     expect(hostBotSubscribes).toBe(0)
   })
 
@@ -285,5 +287,30 @@ describe('MobileAgentMessageBotAvatar', () => {
     )
     expect(agentIcons(tree)).toHaveLength(0)
     expect(avatarProps(tree).avatar).toEqual({ kind: 'mascot', id: 'J1' })
+  })
+
+  it('carries hostKey on uploaded bot avatars when two hosts share a botId', () => {
+    const hostA = 'paired-upload-a\nlocal'
+    const hostB = 'paired-upload-b\nlocal'
+    publishBots(hostA, [
+      makeBot('shared-id', 'Alpha', 'upload:vA', { chatSessionId: SESSION_HOME })
+    ])
+    publishBots(hostB, [makeBot('shared-id', 'Beta', 'upload:vB', { chatSessionId: SESSION_SIDE })])
+    const treeA = renderCard(makeSource(hostA), sessionSender(SESSION_HOME, 'Alpha', { bot: true }))
+    const treeB = renderCard(makeSource(hostB), sessionSender(SESSION_SIDE, 'Beta', { bot: true }))
+    expect(avatarProps(treeA).avatar).toEqual({
+      kind: 'upload',
+      hostKey: hostA,
+      botId: 'shared-id',
+      avatar: 'upload:vA',
+      text: 'A'
+    })
+    expect(avatarProps(treeB).avatar).toEqual({
+      kind: 'upload',
+      hostKey: hostB,
+      botId: 'shared-id',
+      avatar: 'upload:vB',
+      text: 'B'
+    })
   })
 })

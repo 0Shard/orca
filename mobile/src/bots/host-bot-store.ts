@@ -27,6 +27,7 @@ type HostBotsEntry = {
 export type HostBotIndex = SameHostBotIndex<PhoneBot>
 
 const entries = new Map<string, HostBotsEntry>()
+const botHostKeys = new WeakMap<object, string>()
 const indexForBots = createSameHostBotIndexCache<PhoneBot>()
 const listeners = new Set<() => void>()
 const botsListeners = new Set<() => void>()
@@ -57,6 +58,9 @@ export function publishHostBots(
     Partial<Pick<HostBotsEntry, 'needsYou' | 'connectorStatus' | 'threadReplies'>>
 ): void {
   const { bots, hideBotCreated, needsYou = {}, connectorStatus, threadReplies = false } = read
+  for (const bot of bots) {
+    botHostKeys.set(bot, key)
+  }
   entries.set(key, {
     bots,
     hideBotCreated,
@@ -75,6 +79,7 @@ export function publishHostBot(key: string, bot: PhoneBot): void {
   if (!entry) {
     return
   }
+  botHostKeys.set(bot, key)
   entries.set(key, {
     ...entry,
     bots: entry.bots.map((current) => (current.id === bot.id ? bot : current))
@@ -115,6 +120,11 @@ export function publishHostBotOthersWork(
 /** A host's bots as last read, for a handler that needs them once rather than on each change. */
 export function readListedHostBots(key: string): readonly PhoneBot[] {
   return entries.get(key)?.bots ?? []
+}
+
+/** Host key recorded when this bot object was published to the store, if any. */
+export function hostKeyOfBot(bot: object): string | undefined {
+  return botHostKeys.get(bot)
 }
 
 /** Cached O(1) bot lookup maps for one host's current bot array. */

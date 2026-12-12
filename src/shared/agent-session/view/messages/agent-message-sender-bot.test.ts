@@ -81,6 +81,20 @@ describe('agent-message-sender-bot', () => {
     expect(
       resolveSameHostSenderBot(sender('Design Helper', { bot: true, teammate: true }), index)
     ).toBeNull()
+    // Peer mail with omitted host/bot identifiers has no local orcaSessionId and must not match by name.
+    expect(
+      resolveSameHostSenderBot(
+        {
+          party: { address: 'peer-bot', terminalHandle: null, orcaSessionId: null },
+          name: 'Design Helper',
+          agent: 'claude',
+          bot: true
+        },
+        index
+      )
+    ).toBeNull()
+    // A legitimate closed local side chat retains its orcaSessionId and still resolves.
+    expect(resolveSameHostSenderBot(sender('Design Helper', { bot: true }), index)).toBe(ux)
   })
 
   it('selects bot, carried-bot, script, and agent marks consistently', () => {

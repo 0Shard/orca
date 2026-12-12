@@ -6,7 +6,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { readHostBots, subscribeToBotCatalog, useBotsEnabled } from '@/lib/bot-catalog'
 import {
   createSameHostBotIndexCache,
-  isSameHostSender,
+  isSameHostBotSession,
   resolveSameHostSenderBot
 } from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import {
@@ -232,7 +232,7 @@ export function useAgentMessageSenderBot(
   const sameHostFallbackBot = useSameHostFallbackBot(
     sender,
     receivingHostId,
-    localBot === null && isSameHostSender(sender) && sender?.bot === true
+    localBot === null && isSameHostBotSession(sender)
   )
   const needsCrossHost =
     localBot === null &&

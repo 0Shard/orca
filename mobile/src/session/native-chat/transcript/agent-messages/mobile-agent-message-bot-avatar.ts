@@ -2,6 +2,7 @@ import { useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import type { AgentMessageSource } from '../../../../../../src/shared/agent-session/journal/agent-session-message-source'
 import {
   isFolderSenderWorkspace,
+  isSameHostBotSession,
   isSameHostSender,
   resolveSameHostSenderBot
 } from '../../../../../../src/shared/agent-session/view/messages/agent-message-sender-bot'
@@ -33,7 +34,11 @@ function sameAvatarSource(
       return b.kind === 'image' && a.uri === b.uri
     case 'upload':
       return (
-        b.kind === 'upload' && a.botId === b.botId && a.avatar === b.avatar && a.text === b.text
+        b.kind === 'upload' &&
+        a.hostKey === b.hostKey &&
+        a.botId === b.botId &&
+        a.avatar === b.avatar &&
+        a.text === b.text
       )
     case 'text':
       return b.kind === 'text' && a.text === b.text
@@ -65,15 +70,16 @@ function resolveMobileCatalogBotAvatar(
     located && located.host !== source?.hostKey
       ? readHostBotIndex(located.host)?.byHomeWorktreeId.get(located.worktreeId)
       : undefined
+  if (locatedOnOtherHost && located) {
+    return mobileBotAvatarSource(locatedOnOtherHost, located.host)
+  }
   const hostIndex = source?.hostKey ? readHostBotIndex(source.hostKey) : null
-  const bot =
-    locatedOnOtherHost ??
-    resolveSameHostSenderBot(
-      sender,
-      hostIndex,
-      located && located.host === source?.hostKey ? located.worktreeId : null
-    )
-  return bot ? mobileBotAvatarSource(bot) : null
+  const bot = resolveSameHostSenderBot(
+    sender,
+    hostIndex,
+    located && located.host === source?.hostKey ? located.worktreeId : null
+  )
+  return bot ? mobileBotAvatarSource(bot, source?.hostKey || undefined) : null
 }
 
 /** Resolves a same-host catalog bot's avatar with O(0) status-tick cost and value-stable snapshots. */
@@ -94,7 +100,7 @@ export function useMobileAgentMessageBotAvatar(
       const syncBotsSubscription = () => {
         const needs = Boolean(
           locatedFolderWorkspace(source, sender, normalizedDispatchId) ||
-          (sender.bot && source.hostKey)
+          (isSameHostBotSession(sender) && source.hostKey)
         )
         if (needs && !stopBots) {
           stopBots = subscribeHostBots(notify)

@@ -29,6 +29,11 @@ export function isSameHostSender(sender: AgentMessageSender | undefined): boolea
   return Boolean(sender && !sender.host && !sender.botHostId && !sender.botId && !sender.teammate)
 }
 
+/** True only for a same-host bot sender with positive local session provenance (never peer mail with omitted ids). */
+export function isSameHostBotSession(sender: AgentMessageSender | undefined): boolean {
+  return Boolean(isSameHostSender(sender) && sender?.bot && sender.party.orcaSessionId?.trim())
+}
+
 export function isFolderSenderWorkspace(
   worktreeId: string | null | undefined
 ): worktreeId is string {
@@ -89,14 +94,12 @@ export function resolveSameHostSenderBot<T extends SameHostBotRecord>(
       return located
     }
   }
-  if (!sender.bot) {
+  if (!isSameHostBotSession(sender) || !sender.party.orcaSessionId) {
     return null
   }
-  if (sender.party.orcaSessionId) {
-    const bySession = index.byChatSessionId.get(sender.party.orcaSessionId)
-    if (bySession) {
-      return bySession
-    }
+  const bySession = index.byChatSessionId.get(sender.party.orcaSessionId)
+  if (bySession) {
+    return bySession
   }
   const lowerName = normalizeBotLookupName(sender.name)
   return lowerName ? (index.byLowerName.get(lowerName) ?? null) : null

@@ -189,9 +189,9 @@ describe('MobileAgentMessageBotAvatar', () => {
     const single = renderCard(source, homeSender, false)
     const folded = renderCard(source, homeSender, true)
     expect(agentIcons(single)).toHaveLength(0)
-    expect(avatarProps(single)).toMatchObject({ avatar: uxAvatar, size: 18, circular: false })
+    expect(avatarProps(single)).toMatchObject({ avatar: uxAvatar, size: 20, circular: false })
     expect(agentIcons(folded)).toHaveLength(0)
-    expect(avatarProps(folded)).toMatchObject({ avatar: uxAvatar, size: 13, circular: true })
+    expect(avatarProps(folded)).toMatchObject({ avatar: uxAvatar, size: 16, circular: false })
 
     const sideTree = renderCard(source, sessionSender(SESSION_SIDE, 'Design Helper', { bot: true }))
     expect(avatarProps(sideTree).avatar).toEqual(uxAvatar)

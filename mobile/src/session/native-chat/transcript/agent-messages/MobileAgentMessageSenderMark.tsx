@@ -19,6 +19,7 @@ import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useMobileAgentMessageBotAvatar } from './mobile-agent-message-bot-avatar'
 import { useMobileAgentMessageView } from './mobile-agent-message-context'
 import { EVENT_GLYPH_SIZE } from '../messages/MobileNativeChatEventRow'
+import { TRANSCRIPT_GLYPH_SLOT } from '../messages/mobile-native-chat-message-styles'
 
 type Sender = AgentMessageSource['senders'][number]
 
@@ -27,14 +28,13 @@ function renderBotChoice(
     AgentMessageSenderMarkChoice<MobileBotAvatarSource>,
     { kind: 'bot' | 'carried-bot' }
   >,
-  size: number,
-  circular = false
+  size: number
 ) {
   const avatar =
     choice.kind === 'bot'
       ? choice.bot
       : mobileBotAvatarSource({ name: choice.name, avatar: choice.avatar })
-  return <MobileBotAvatar avatar={avatar} size={size} circular={circular} />
+  return <MobileBotAvatar avatar={avatar} size={size} />
 }
 
 /** The sender's bot avatar or agent mark; a script that named itself gets a command mark. */
@@ -58,7 +58,7 @@ export function MobileAgentMessageSenderMark({
   switch (choice.kind) {
     case 'bot':
     case 'carried-bot':
-      return renderBotChoice(choice, EVENT_GLYPH_SIZE)
+      return renderBotChoice(choice, TRANSCRIPT_GLYPH_SLOT)
     case 'script':
       return <SquareTerminal size={EVENT_GLYPH_SIZE} color={colors.textMuted} strokeWidth={2} />
     case 'agent':
@@ -89,7 +89,7 @@ export function MobileFoldedSenderGlyph({
   switch (choice.kind) {
     case 'bot':
     case 'carried-bot':
-      return renderBotChoice(choice, size, true)
+      return renderBotChoice(choice, size)
     case 'script':
       return <Terminal size={Math.max(10, size - 2)} color={colors.textMuted} strokeWidth={2} />
     case 'agent':

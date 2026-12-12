@@ -5,6 +5,7 @@ import { overlapCutoutMask } from '@/lib/overlap-cutout-mask'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AgentMessageSender } from '../../../../../../shared/agent-session/journal/agent-session-message-source'
 import { isSelfNamedScriptSender } from '../../../../../../shared/agent-session/view/messages/folded-mail-card'
+import { agentMessageSenderMarkChoice } from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import { useAgentMessageSenderBot } from '../agent-senders/native-chat-agent-message-sender-label'
 import { useAgentMessageSenderView } from '../agent-senders/native-chat-agent-message-sender-view'
 
@@ -141,28 +142,26 @@ export function FoldedMailSenderGlyph({
 }): React.JSX.Element {
   const bot = useAgentMessageSenderBot(sender, worktreeId, target)
   const view = useAgentMessageSenderView(sender, worktreeId, target)
-  if (bot) {
-    return <BotAvatar bot={bot} className={botTileClassName} />
+  const choice = agentMessageSenderMarkChoice(sender, bot, view.agentType, isSelfNamedScriptSender)
+  switch (choice.kind) {
+    case 'bot':
+      return <BotAvatar bot={choice.bot} className={botTileClassName} />
+    case 'carried-bot':
+      return (
+        <CarriedBotAvatar name={choice.name} avatar={choice.avatar} className={botTileClassName} />
+      )
+    case 'script': {
+      const iconSize = Math.max(10, size - 4)
+      return (
+        <span
+          className="flex items-center justify-center rounded-[4px] bg-muted text-chat-foreground-faint"
+          style={{ width: size + 2, height: size + 2 }}
+        >
+          <Terminal style={{ width: iconSize, height: iconSize }} aria-hidden />
+        </span>
+      )
+    }
+    case 'agent':
+      return <AgentTypeIcon agentType={choice.agentType} size={size} />
   }
-  if (sender.bot) {
-    return (
-      <CarriedBotAvatar
-        name={sender.name ?? ''}
-        avatar={sender.botAvatar ?? null}
-        className={botTileClassName}
-      />
-    )
-  }
-  if (!view.agentType && isSelfNamedScriptSender(sender)) {
-    const iconSize = Math.max(10, size - 4)
-    return (
-      <span
-        className="flex items-center justify-center rounded-[4px] bg-muted text-chat-foreground-faint"
-        style={{ width: size + 2, height: size + 2 }}
-      >
-        <Terminal style={{ width: iconSize, height: iconSize }} aria-hidden />
-      </span>
-    )
-  }
-  return <AgentTypeIcon agentType={view.agentType} size={size} />
 }

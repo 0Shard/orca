@@ -1,6 +1,6 @@
 import { Fragment, memo, useContext, useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { Bot, ChevronRight, Terminal } from 'lucide-react-native'
+import { ChevronRight } from 'lucide-react-native'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type {
   AgentMessageSender,
@@ -12,21 +12,18 @@ import {
 } from '../../../../../../src/shared/agent-session/view/messages/agent-message-presentation'
 import {
   foldedMailSenderLabel,
-  isSelfNamedScriptSender,
   type FoldedMailCardModel,
   type FoldedMailItem
 } from '../../../../../../src/shared/agent-session/view/messages/folded-mail-card'
 import { mobileNativeChatDisplayCopyText } from '../messages/mobile-native-chat-display-copy'
 import { MobileNativeChatMarkdown } from '../message-content/MobileNativeChatMarkdown'
-import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
-import { MobileAgentIcon } from '../../../../components/icons/MobileAgentIcon'
 import { MobileSourceCopyButton } from '../../../../components/code-presentation/MobileSourceCopyButton'
 import { useNativeChatProseText } from '../../preferences/native-chat-text-settings'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { pressedStyle, radii, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { useMobileAgentMessageBotAvatar } from './mobile-agent-message-bot-avatar'
+import { MobileFoldedSenderGlyph } from './MobileAgentMessageSenderMark'
 import {
   MobileAgentMessageOpenContext,
   useMobileAgentMessageBadge,
@@ -150,22 +147,6 @@ export const MobileFoldedMailCard = memo(function MobileFoldedMailCard({
   )
   return waiting ? <View style={styles.waiting}>{row}</View> : row
 })
-
-function MobileFoldedSenderGlyph({ sender, size }: { sender: AgentMessageSender; size: number }) {
-  const colors = useMobileColors()
-  const botAvatar = useMobileAgentMessageBotAvatar(sender)
-  const view = useMobileAgentMessageView(botAvatar ? undefined : sender)
-  if (botAvatar) {
-    return <MobileBotAvatar avatar={botAvatar} size={size} circular />
-  }
-  if (view.agentType) {
-    return <MobileAgentIcon agentId={view.agentType} size={size} />
-  }
-  if (isSelfNamedScriptSender(sender)) {
-    return <Terminal size={Math.max(10, size - 2)} color={colors.textMuted} strokeWidth={2} />
-  }
-  return <Bot size={size} color={colors.textMuted} strokeWidth={2} />
-}
 
 function MobileFoldedSenderName({
   sender,

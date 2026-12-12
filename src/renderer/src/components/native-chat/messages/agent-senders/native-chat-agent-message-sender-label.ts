@@ -2,7 +2,13 @@ import {
   hasAgentSenderPublication,
   selectAgentSenderAssociation
 } from '@/runtime/native-chat/agent-senders/agent-sender-associations'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { readHostBots, subscribeToBotCatalog, useBotsEnabled } from '@/lib/bot-catalog'
+import {
+  createSameHostBotIndexCache,
+  isSameHostSender,
+  resolveSameHostSenderBot
+} from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import {
   useLeasedSenderSelector,
   useStableSenderTarget
@@ -182,6 +188,30 @@ function useAgentMessageSenderChat(
   return useLeasedSenderSelector(NO_ROWS, select)
 }
 
+const subscribeToNothing = (): (() => void) => () => {}
+const readNoBot = (): Bot | null => null
+const sameHostBotIndex = createSameHostBotIndexCache<Bot>()
+
+function useSameHostFallbackBot(
+  sender: AgentMessageSender | undefined,
+  receivingHostId: ReturnType<typeof normalizeExecutionHostId>,
+  enabled: boolean
+): Bot | null {
+  const botsEnabled = useBotsEnabled()
+  const active = enabled && botsEnabled && receivingHostId !== null
+  const read = useCallback((): Bot | null => {
+    if (!active || !receivingHostId) {
+      return null
+    }
+    return resolveSameHostSenderBot(sender, sameHostBotIndex(readHostBots(receivingHostId)))
+  }, [active, receivingHostId, sender])
+  return useSyncExternalStore(
+    active ? subscribeToBotCatalog : subscribeToNothing,
+    active ? read : readNoBot,
+    active ? read : readNoBot
+  )
+}
+
 function useSenderChatBot(chat: LabelSource): Bot | null {
   const hostId = normalizeExecutionHostId(chat.host)
   return useBotForWorkspace(hostId ? chat.worktreeId : null, hostId ?? undefined)
@@ -199,14 +229,20 @@ export function useAgentMessageSenderBot(
   const receivingHostId = normalizeExecutionHostId(
     chat.host ?? (target ? executionHostIdForStructuredTarget(target) : null)
   )
+  const sameHostFallbackBot = useSameHostFallbackBot(
+    sender,
+    receivingHostId,
+    localBot === null && isSameHostSender(sender) && sender?.bot === true
+  )
   const needsCrossHost =
     localBot === null &&
+    sameHostFallbackBot === null &&
     receivingHostId !== null &&
     sender?.bot === true &&
     !sender.teammate &&
     Boolean(sender.botHostId || sender.botId || sender.host)
   const crossHostBot = useCrossHostSenderBot(sender, receivingHostId, needsCrossHost)
-  return localBot ?? crossHostBot
+  return localBot ?? sameHostFallbackBot ?? crossHostBot
 }
 
 /** Live chat names follow the sender's chat on the receiving chat's host; CLI names stay as recorded. */

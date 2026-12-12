@@ -1,4 +1,5 @@
 import type { AgentMessageSender } from '../../../../../../shared/agent-session/journal/agent-session-message-source'
+import { normalizeBotLookupName } from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import type { Bot } from '../../../../../../shared/bot-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -142,7 +143,7 @@ function buildBotIndex(bots: readonly Bot[]): BotIndex {
     } else {
       byId.set(bot.id, [bot])
     }
-    const lowerName = bot.name.trim().toLowerCase()
+    const lowerName = normalizeBotLookupName(bot.name)
     if (lowerName) {
       let hostNames = byHostAndLowerName.get(bot.hostId)
       if (!hostNames) {
@@ -238,7 +239,7 @@ export function resolveCrossHostSenderBotWithIndex(
 
   // Path 3: legacy persisted rows (no botHostId, no botId) — strict 1-to-1 host and bot name match.
   const hostNeedle = sender.host?.trim()
-  const nameNeedle = sender.name?.trim().toLowerCase()
+  const nameNeedle = normalizeBotLookupName(sender.name)
   if (!hostNeedle || !nameNeedle) {
     return null
   }

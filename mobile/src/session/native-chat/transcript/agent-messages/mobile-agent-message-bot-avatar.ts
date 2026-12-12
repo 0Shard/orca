@@ -1,6 +1,10 @@
 import { useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import type { AgentMessageSource } from '../../../../../../src/shared/agent-session/journal/agent-session-message-source'
-import { parseWorkspaceKey } from '../../../../../../src/shared/workspace/identity/workspace-scope'
+import {
+  isFolderSenderWorkspace,
+  isSameHostSender,
+  resolveSameHostSenderBot
+} from '../../../../../../src/shared/agent-session/view/messages/agent-message-sender-bot'
 import {
   mobileBotAvatarSource,
   type MobileBotAvatarSource
@@ -39,79 +43,82 @@ function sameAvatarSource(
 function locatedFolderWorkspace(
   source: MessageSource | null,
   sender: Sender | undefined,
-  dispatchId: string | undefined,
-  sameHost: boolean
+  dispatchId: string | undefined
 ) {
-  if (!sameHost || !sender || !source) {
+  if (!isSameHostSender(sender) || !sender || !source) {
     return null
   }
   const located = source.locatedWorktree(sender, dispatchId)
-  return located && parseWorkspaceKey(located.worktreeId)?.type === 'folder' ? located : null
+  return located && isFolderSenderWorkspace(located.worktreeId) ? located : null
 }
 
-function resolveMobileSenderBotAvatar(
+function resolveMobileCatalogBotAvatar(
   source: MessageSource | null,
   sender: Sender | undefined,
-  dispatchId: string | undefined,
-  sameHost: boolean
+  dispatchId: string | undefined
 ): MobileBotAvatarSource | null {
-  if (!sender) {
+  if (!isSameHostSender(sender) || !sender) {
     return null
   }
-  const located = locatedFolderWorkspace(source, sender, dispatchId, sameHost)
-  const locatedBot = located
-    ? readHostBotIndex(located.host)?.byHomeWorktreeId.get(located.worktreeId)
-    : undefined
-  if (locatedBot) {
-    return mobileBotAvatarSource(locatedBot)
-  }
-  if (!sender.bot) {
-    return null
-  }
-  const index = sameHost && source?.hostKey ? readHostBotIndex(source.hostKey) : null
-  if (index) {
-    const bySession = sender.party.orcaSessionId
-      ? index.byChatSessionId.get(sender.party.orcaSessionId)
-      : undefined
-    const lowerName = sender.name?.trim().toLowerCase()
-    const bot = bySession ?? (lowerName ? (index.byLowerName.get(lowerName) ?? null) : null)
-    if (bot) {
-      return mobileBotAvatarSource(bot)
-    }
-  }
-  return mobileBotAvatarSource({ name: sender.name ?? '', avatar: sender.botAvatar ?? null })
+  const located = locatedFolderWorkspace(source, sender, dispatchId)
+  const hostIndex = source?.hostKey ? readHostBotIndex(source.hostKey) : null
+  const bot =
+    (located && located.host !== source?.hostKey
+      ? (readHostBotIndex(located.host)?.byHomeWorktreeId.get(located.worktreeId) ?? null)
+      : null) ??
+    resolveSameHostSenderBot(
+      sender,
+      hostIndex,
+      located && located.host === source?.hostKey ? located.worktreeId : null
+    )
+  return bot ? mobileBotAvatarSource(bot) : null
 }
 
+/** Resolves a same-host catalog bot's avatar with O(0) status-tick cost and value-stable snapshots. */
 export function useMobileAgentMessageBotAvatar(
   sender: Sender | undefined,
   dispatchId?: string | null
 ): MobileBotAvatarSource | null {
   const source = useContext(MobileAgentMessageContext)
   const normalizedDispatchId = dispatchId ?? undefined
-  const sameHost = Boolean(sender && !sender.host && !sender.botHostId && !sender.teammate)
-  const located = locatedFolderWorkspace(source, sender, normalizedDispatchId, sameHost)
-  const subscribesHostBots = Boolean(located || (sameHost && sender?.bot && source?.hostKey))
+  const sameHost = isSameHostSender(sender)
   const cached = useRef<MobileBotAvatarSource | null>(null)
   const subscribe = useCallback(
     (notify: () => void) => {
       if (!sameHost || !sender || !source) {
         return noopSubscribe()
       }
-      const stopBots = subscribesHostBots ? subscribeHostBots(notify) : undefined
-      const stopSender = source.subscribeFor(sender, normalizedDispatchId, notify)
+      let stopBots: (() => void) | undefined
+      const syncBotsSubscription = () => {
+        const needs = Boolean(
+          locatedFolderWorkspace(source, sender, normalizedDispatchId) ||
+          (sender.bot && source.hostKey)
+        )
+        if (needs && !stopBots) {
+          stopBots = subscribeHostBots(notify)
+        } else if (!needs && stopBots) {
+          stopBots()
+          stopBots = undefined
+        }
+      }
+      syncBotsSubscription()
+      const stopSender = source.subscribeFor(sender, normalizedDispatchId, () => {
+        syncBotsSubscription()
+        notify()
+      })
       return () => {
         stopBots?.()
         stopSender()
       }
     },
-    [subscribesHostBots, sameHost, sender, source, normalizedDispatchId]
+    [sameHost, sender, source, normalizedDispatchId]
   )
   const read = useCallback(() => {
-    const next = resolveMobileSenderBotAvatar(source, sender, normalizedDispatchId, sameHost)
+    const next = resolveMobileCatalogBotAvatar(source, sender, normalizedDispatchId)
     if (!sameAvatarSource(cached.current, next)) {
       cached.current = next
     }
     return cached.current
-  }, [source, sender, normalizedDispatchId, sameHost])
+  }, [source, sender, normalizedDispatchId])
   return useSyncExternalStore(subscribe, read, read)
 }

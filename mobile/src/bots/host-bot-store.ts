@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import {
+  createSameHostBotIndexCache,
+  type SameHostBotIndex
+} from '../../../src/shared/agent-session/view/messages/agent-message-sender-bot'
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import type { ConnectorCloudStatus } from '../../../src/shared/bots/connector-cloud-status'
-import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import type { PhoneBot } from './host-bots-operations'
 import type { BotOthersWork } from '../../../src/shared/bots/bot-others-work'
 
@@ -21,14 +24,10 @@ type HostBotsEntry = {
   othersWork?: Readonly<Record<string, BotOthersWork>>
 }
 
-export type HostBotIndex = {
-  byHomeWorktreeId: ReadonlyMap<string, PhoneBot>
-  byChatSessionId: ReadonlyMap<string, PhoneBot>
-  byLowerName: ReadonlyMap<string, PhoneBot | null>
-}
+export type HostBotIndex = SameHostBotIndex<PhoneBot>
 
 const entries = new Map<string, HostBotsEntry>()
-const indexByBots = new WeakMap<readonly PhoneBot[], HostBotIndex>()
+const indexForBots = createSameHostBotIndexCache<PhoneBot>()
 const listeners = new Set<() => void>()
 const botsListeners = new Set<() => void>()
 
@@ -50,32 +49,6 @@ function subscribe(listener: () => void): () => void {
 export function subscribeHostBots(listener: () => void): () => void {
   botsListeners.add(listener)
   return () => botsListeners.delete(listener)
-}
-
-function indexForBots(bots: readonly PhoneBot[]): HostBotIndex {
-  const cached = indexByBots.get(bots)
-  if (cached) {
-    return cached
-  }
-  const byHomeWorktreeId = new Map<string, PhoneBot>()
-  const byChatSessionId = new Map<string, PhoneBot>()
-  const byLowerName = new Map<string, PhoneBot | null>()
-  for (const bot of bots) {
-    const homeId = folderWorkspaceKey(bot.folderWorkspaceId)
-    if (!byHomeWorktreeId.has(homeId)) {
-      byHomeWorktreeId.set(homeId, bot)
-    }
-    if (bot.chatSessionId && !byChatSessionId.has(bot.chatSessionId)) {
-      byChatSessionId.set(bot.chatSessionId, bot)
-    }
-    const lowerName = bot.name.trim().toLowerCase()
-    if (lowerName) {
-      byLowerName.set(lowerName, byLowerName.has(lowerName) ? null : bot)
-    }
-  }
-  const index: HostBotIndex = { byHomeWorktreeId, byChatSessionId, byLowerName }
-  indexByBots.set(bots, index)
-  return index
 }
 
 export function publishHostBots(

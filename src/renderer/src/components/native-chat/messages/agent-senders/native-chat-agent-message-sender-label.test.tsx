@@ -188,3 +188,25 @@ it('resolves a cross-machine bot sender from the paired host catalog without sub
   expect(nonBot.result.current).toBeNull()
   expect(subscribeSpy).not.toHaveBeenCalled()
 })
+
+it('resolves a same-host bot from closed side chats via shared fallback and fails closed on duplicates', () => {
+  const closedSession = createOrcaSessionId(() => '22222222-2222-4222-8222-222222222222')
+  const twin = { ...movedBot, id: 'moved-2', folderWorkspaceId: 'home-2' }
+  listTwinBots([movedBot])
+  const closedSender: AgentMessageSender = {
+    party: {
+      address: formatOrcaSessionAddress(closedSession),
+      terminalHandle: null,
+      orcaSessionId: closedSession
+    },
+    name: movedBot.name,
+    bot: true
+  }
+  const unique = renderHook(() => useAgentMessageSenderBot(closedSender, null, TARGET))
+  expect(unique.result.current).toBe(movedBot)
+
+  act(() => {
+    listTwinBots([movedBot, twin])
+  })
+  expect(unique.result.current).toBeNull()
+})

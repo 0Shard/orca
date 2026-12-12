@@ -265,12 +265,9 @@ describe('MobileAgentMessageBotAvatar', () => {
     expect(avatarProps(tree).avatar).toEqual({ kind: 'mascot', id: 'I1' })
   })
 
-  it('resolves a located folder-workspace bot when sender associations arrive after mount', () => {
+  it('attaches host-bot subscription when sender associations arrive before bot listing', () => {
     const hostKey = 'paired-located\nlocal'
     const homeWorktree = folderWorkspaceKey('ws-located')
-    publishBots(hostKey, [
-      makeBot('located', 'Release Bot', 'mascot:J1', { chatSessionId: SESSION_HOME })
-    ])
     const senderStore = createMobileAgentSenderStore()
     const tree = renderCard(
       makeSource(hostKey, homeWorktree, senderStore),
@@ -279,6 +276,13 @@ describe('MobileAgentMessageBotAvatar', () => {
     expect(agentIcons(tree)[0]?.props.agentId).toBe('claude')
     expect(hostBotSubscribes).toBe(0)
     act(() => assoc(senderStore, hostKey, homeWorktree, SESSION_SIDE))
+    expect(hostBotSubscribes).toBe(1)
+    expect(agentIcons(tree)[0]?.props.agentId).toBe('claude')
+    act(() =>
+      publishBots(hostKey, [
+        makeBot('located', 'Release Bot', 'mascot:J1', { chatSessionId: SESSION_HOME })
+      ])
+    )
     expect(agentIcons(tree)).toHaveLength(0)
     expect(avatarProps(tree).avatar).toEqual({ kind: 'mascot', id: 'J1' })
   })

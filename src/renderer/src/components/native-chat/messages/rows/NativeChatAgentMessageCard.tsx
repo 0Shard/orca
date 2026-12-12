@@ -21,6 +21,7 @@ import {
   agentMessageSenderIsSelfNamed,
   type AgentMessageHeading
 } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
+import { agentMessageSenderMarkChoice } from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import {
   foldedMailCard,
   foldedMailSenderLabel
@@ -401,18 +402,15 @@ function AgentMessageAvatar({
   target?: RuntimeClientTarget
 }): React.JSX.Element {
   const bot = useAgentMessageSenderBot(sender, worktreeId, target, dispatchId)
-  return bot ? (
-    <BotAvatar bot={bot} className={BOT_TILE} />
-  ) : sender?.bot && sender.host ? (
-    // A paired computer's agent, which this computer's catalog doesn't hold.
-    <CarriedBotAvatar
-      name={sender.name ?? ''}
-      avatar={sender.botAvatar ?? null}
-      className={BOT_TILE}
-    />
-  ) : !agentType && agentMessageSenderIsSelfNamed(sender) ? (
-    <SquareTerminal className="size-3.5 text-muted-foreground" aria-hidden />
-  ) : (
-    <AgentTypeIcon agentType={agentType} size={14} />
-  )
+  const choice = agentMessageSenderMarkChoice(sender, bot, agentType, agentMessageSenderIsSelfNamed)
+  switch (choice.kind) {
+    case 'bot':
+      return <BotAvatar bot={choice.bot} className={BOT_TILE} />
+    case 'carried-bot':
+      return <CarriedBotAvatar name={choice.name} avatar={choice.avatar} className={BOT_TILE} />
+    case 'script':
+      return <SquareTerminal className="size-3.5 text-muted-foreground" aria-hidden />
+    case 'agent':
+      return <AgentTypeIcon agentType={choice.agentType} size={14} />
+  }
 }

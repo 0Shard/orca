@@ -61,11 +61,13 @@ function resolveMobileCatalogBotAvatar(
     return null
   }
   const located = locatedFolderWorkspace(source, sender, dispatchId)
+  const locatedOnOtherHost =
+    located && located.host !== source?.hostKey
+      ? readHostBotIndex(located.host)?.byHomeWorktreeId.get(located.worktreeId)
+      : undefined
   const hostIndex = source?.hostKey ? readHostBotIndex(source.hostKey) : null
   const bot =
-    (located && located.host !== source?.hostKey
-      ? (readHostBotIndex(located.host)?.byHomeWorktreeId.get(located.worktreeId) ?? null)
-      : null) ??
+    locatedOnOtherHost ??
     resolveSameHostSenderBot(
       sender,
       hostIndex,

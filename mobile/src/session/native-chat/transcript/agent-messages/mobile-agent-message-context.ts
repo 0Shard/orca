@@ -147,6 +147,18 @@ export function createMobileAgentMessageSource(
   }
 
   return {
+    hostKey: host,
+    locatedWorktree(sender: Sender, dispatchId?: string) {
+      const resolution = activeStore.resolve(host, sender, dispatchId)
+      if (resolution.kind === 'located') {
+        return { host: resolution.location.host, worktreeId: resolution.location.worktreeId }
+      }
+      return resolution.kind === 'legacy' &&
+        worktree &&
+        legacyTabForSender(activeStore.readLiveTabScope(host, worktree), sender).facts
+        ? { host, worktreeId: worktree }
+        : null
+    },
     updateDock(rows: readonly WorkerDockEntry[] = EMPTY_DOCK) {
       const previous = dock
       dock = new Map()

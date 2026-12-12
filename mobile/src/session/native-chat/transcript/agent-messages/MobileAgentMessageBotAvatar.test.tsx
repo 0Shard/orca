@@ -34,7 +34,7 @@ vi.mock('../../../../platform/accessibility/use-reduced-motion', () => ({
   useReduceMotion: () => true
 }))
 vi.mock('../../../../bots/host-bot-store', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../../bots/host-bot-store')>()
+  const actual = await importOriginal<typeof hostBotStore>()
   return {
     ...actual,
     subscribeHostBots: (listener: () => void) => {

@@ -24,7 +24,8 @@ vi.mock(
 )
 vi.mock('../i18n/use-mobile-translation', () => ({
   useMobileTranslation: () => (_key: string, fallback: string, options?: Record<string, unknown>) =>
-    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? ''))
+    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
+  useMobileUiLocale: () => 'en'
 }))
 vi.mock('../hooks/use-now', () => ({ useNow: () => 1_700_000_000_000 }))
 vi.mock('../session/native-chat/agent-session/use-mobile-structured-agent-session', () => ({

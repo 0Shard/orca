@@ -9,10 +9,12 @@ import { nativeChatRowOffersRewind } from '../../../../../../src/shared/native-c
 import type { NativeChatTurnStatus } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { NativeChatTurnDiff } from '../../../../../../src/shared/native-chat/tools/native-chat-turn-diffs'
 import type { NativeChatActivityJoin } from '../../../../../../src/shared/native-chat/transcript/events/native-chat-activity-rows'
+import type { MobileNativeChatTurnWorkSummary } from '../turn-state/mobile-native-chat-turn-work-summary'
 
 export type MobileNativeChatTurnRow = {
   turnDiff?: NativeChatTurnDiff
   turnStatus: NativeChatTurnStatus | null
+  turnWorkSummary?: MobileNativeChatTurnWorkSummary
   turnStatusAbove?: boolean
   /** The live turn's line stands in for a bare "Working…" or "Waiting for <agent>…" live line under it, which is not drawn. */
   turnStatusLive?: true
@@ -33,6 +35,7 @@ export type MobileNativeChatTurnRow = {
   /** The sides where this activity row touches another, which sit close. */
   activityJoin?: NativeChatActivityJoin
   foldedAway?: boolean
+  toolsFolded?: true
   hasReceipt?: boolean
   openReasoning?: ReadonlySet<string>
   mayStillGrow: boolean

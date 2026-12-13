@@ -63,6 +63,7 @@ function MobileNativeChatMessageImpl({
   previousUpdatePlan,
   fontScale = 1,
   turnStatus,
+  turnWorkSummary,
   turnStatusAbove = false,
   turnStatusLive = false,
   turnExpanded,
@@ -74,6 +75,7 @@ function MobileNativeChatMessageImpl({
   workRun,
   joinsWorkRun = false,
   foldedAway = false,
+  toolsFolded = false,
   openReasoning,
   structuredActivityUi = false,
   reasoningIsLive = false,
@@ -119,12 +121,11 @@ function MobileNativeChatMessageImpl({
         backgroundTasks.length > 0 ? withoutBackgroundTaskRows(prose) : prose
       )
   const isSystem = message.role === 'system'
-  const [firstProse] = drawnProse
   const browserCompletion =
     isSystem &&
-    firstProse?.type === 'text' &&
-    firstProse.presentation === CODEX_BROWSER_COMPLETION_PRESENTATION
-      ? firstProse
+    drawnProse[0]?.type === 'text' &&
+    drawnProse[0].presentation === CODEX_BROWSER_COMPLETION_PRESENTATION
+      ? drawnProse[0]
       : undefined
   const pullRequestEvent = isSystem
     ? drawnProse.find(
@@ -132,7 +133,6 @@ function MobileNativeChatMessageImpl({
           Chat.isTextBlock(block) && block.presentation === PULL_REQUEST_EVENT_PRESENTATION
       )
     : undefined
-  const showToolRun = tools.length > 0
   const askPending = structuredActivityUi
     ? selectActiveToolCall(unansweredAsks, { activeTurnIsWorking }) !== null
     : unansweredAsks.length > 0
@@ -168,6 +168,7 @@ function MobileNativeChatMessageImpl({
       startedAt={turnStatus.startedAt}
       workedSeconds={turnStatus.workedSeconds}
       verdict={turnStatus.verdict}
+      workSummary={turnWorkSummary}
       expanded={turnExpanded ?? false}
       fontScale={fontScale}
       onToggleExpanded={turnKey && onToggleTurn ? () => onToggleTurn(turnKey) : undefined}
@@ -365,7 +366,7 @@ function MobileNativeChatMessageImpl({
             />
           ))}
           {askRow}
-          {showToolRun ? (
+          {!toolsFolded && tools.length > 0 ? (
             <ToolRun
               blocks={tools}
               disclosureId={runOwner ?? rowId}

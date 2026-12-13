@@ -8,7 +8,12 @@ import {
   formatMobileNativeChatTurnStatusLabel,
   nativeChatTurnStatusCopy
 } from './native-chat-turn-status-copy'
-import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
+import { intlLocaleFor } from '../../../../i18n/ui-intl-locale'
+import { useMobileTranslation, useMobileUiLocale } from '../../../../i18n/use-mobile-translation'
+import {
+  formatMobileNativeChatTurnWorkSummary,
+  type MobileNativeChatTurnWorkSummary
+} from '../turn-state/mobile-native-chat-turn-work-summary'
 import { LoadingSpinner } from '../../../../components/feedback/LoadingSpinner'
 import type { AgentTurnOutcome } from '../../../../../../src/shared/agent-status/lifecycle/agent-turn-outcome'
 import { feedback, layout, spacing, type } from '../../../../theme/mobile-theme'
@@ -39,6 +44,7 @@ export function MobileNativeChatTurnStatus({
   startedAt,
   workedSeconds,
   verdict,
+  workSummary,
   expanded = false,
   fontScale = 1,
   onToggleExpanded,
@@ -49,6 +55,7 @@ export function MobileNativeChatTurnStatus({
   startedAt: number | null
   workedSeconds?: number | null
   verdict?: AgentTurnOutcome
+  workSummary?: MobileNativeChatTurnWorkSummary
   expanded?: boolean
   fontScale?: number
   onToggleExpanded?: () => void
@@ -60,12 +67,22 @@ export function MobileNativeChatTurnStatus({
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
+  const locale = intlLocaleFor(useMobileUiLocale())
   const bot = useContext(MobileNativeChatBotIdentityContext)
   const settled = workedSeconds != null || Boolean(pendingLabel)
   const elapsedSeconds = useElapsedSeconds(startedAt, !settled)
-  const label =
+  const baseLabel =
     pendingLabel ??
     formatMobileNativeChatTurnStatusLabel({ workedSeconds, elapsedSeconds, verdict }, t)
+  const formattedWork =
+    workedSeconds != null ? formatMobileNativeChatTurnWorkSummary(workSummary, t, locale) : null
+  const label = formattedWork
+    ? bot?.showName && formattedWork.marks
+      ? `${baseLabel} · ${formattedWork.sentence} · ${formattedWork.marks}`
+      : `${baseLabel} · ${formattedWork.sentence}`
+    : baseLabel
+  const marks = !bot?.showName ? (formattedWork?.marks ?? null) : null
+  const spokenLabel = marks ? `${label}, ${marks}` : label
   const nameScale =
     fontScale !== 1
       ? scaledType(
@@ -102,8 +119,8 @@ export function MobileNativeChatTurnStatus({
         accessibilityState={{ expanded }}
         accessibilityLabel={
           bot
-            ? `${bot.name}, ${label}, ${nativeChatTurnStatusCopy(t).toggleDetails}`
-            : nativeChatTurnStatusCopy(t).toggleDetails
+            ? `${bot.name}, ${spokenLabel}, ${nativeChatTurnStatusCopy(t).toggleDetails}`
+            : `${spokenLabel}, ${nativeChatTurnStatusCopy(t).toggleDetails}`
         }
       >
         {identity}
@@ -118,7 +135,12 @@ export function MobileNativeChatTurnStatus({
         >
           {label}
         </Text>
-        <View style={expanded ? styles.caretOpen : undefined}>
+        {marks ? (
+          <Text style={[styles.label, styles.marks, labelScale]} numberOfLines={1}>
+            {`· ${marks}`}
+          </Text>
+        ) : null}
+        <View style={[styles.caret, expanded && styles.caretOpen]}>
           <ChevronRight
             size={TRANSCRIPT_CHEVRON_SIZE * fontScale}
             color={colors.textMuted}
@@ -144,6 +166,11 @@ export function MobileNativeChatTurnStatus({
       >
         {label}
       </Text>
+      {marks ? (
+        <Text style={[styles.label, styles.marks, labelScale]} numberOfLines={1}>
+          {`· ${marks}`}
+        </Text>
+      ) : null}
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
     </View>
   )
@@ -190,8 +217,14 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flexShrink: 0,
     maxWidth: '60%'
   },
+  marks: {
+    flexShrink: 0
+  },
   trailing: {
     marginLeft: 'auto'
+  },
+  caret: {
+    flexShrink: 0
   },
   caretOpen: {
     transform: [{ rotate: '90deg' }]

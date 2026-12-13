@@ -37,6 +37,7 @@ export type ScrollMotion = {
 export type RowDisclosure = Pick<
   MobileNativeChatTurnRow,
   | 'foldedAway'
+  | 'toolsFolded'
   | 'hasReceipt'
   | 'joinsWorkRun'
   | 'turnStatus'
@@ -97,7 +98,8 @@ function rowDisclosureState(
         (r.userMessageOpen ? 16 : 0) |
         (r.turnDiff !== undefined ? 32 : 0) |
         (r.hasReceipt ? 64 : 0) |
-        ((r.workRun?.length ?? 0) << 7)
+        (r.toolsFolded ? 128 : 0) |
+        ((r.workRun?.length ?? 0) << 8)
 }
 
 // Assumes resolveRow is pure with respect to its function identity (new closure on any disclosure/receipt change).

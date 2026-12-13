@@ -1,6 +1,7 @@
 import type * as Chat from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { NativeChatResolvedPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
 import type { NativeChatTurnStatus } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
+import type { MobileNativeChatTurnWorkSummary } from '../turn-state/mobile-native-chat-turn-work-summary'
 
 export type MobileNativeChatMessageProps = {
   message: Chat.NativeChatMessage
@@ -14,6 +15,7 @@ export type MobileNativeChatMessageProps = {
   previousUpdatePlan?: Chat.NativeChatToolCallBlock
   fontScale?: number
   turnStatus?: NativeChatTurnStatus | null
+  turnWorkSummary?: MobileNativeChatTurnWorkSummary
   turnStatusAbove?: boolean
   /** The live turn's line stands in for a bare "Working…" or "Waiting for <agent>…" live line under it, which is not drawn. */
   turnStatusLive?: boolean
@@ -28,6 +30,7 @@ export type MobileNativeChatMessageProps = {
   workRun?: readonly Chat.NativeChatMessage[]
   joinsWorkRun?: boolean
   foldedAway?: boolean
+  toolsFolded?: boolean
   openReasoning?: ReadonlySet<string>
   structuredActivityUi?: boolean
   // Hide the reasoning row while the live activity line discloses the same block.

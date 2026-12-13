@@ -75,7 +75,7 @@ export function useMobileNativeChatTurnDisclosure({
       unresolvedRowIds: membership.unresolvedRowIds
     }
   }, [enabled, messages, turnJournal])
-  const turnStatuses = useMobileNativeChatTurnStatus({
+  const { active, activeTurnKey, completedByTurn } = useMobileNativeChatTurnStatus({
     turnKeys,
     liveTurnKey,
     enabled,
@@ -87,7 +87,6 @@ export function useMobileNativeChatTurnDisclosure({
     thinking,
     scopeKey
   })
-  const { active, activeTurnKey, completedByTurn } = turnStatuses
   const rows = useMobileNativeChatGeneratedImageAnswers(
     enabled,
     sourceRows,
@@ -223,28 +222,28 @@ export function useMobileNativeChatTurnDisclosure({
             ? active
             : (completedByTurn[turnKey] ?? null)
           : null
+      const turnWorkSummary =
+        turnKey && turnStatus?.workedSeconds != null ? fold.workSummaries.get(turnKey) : undefined
       return {
         turnDiff: summaries.get(message.id),
         turnStatus,
-        ...(bar?.above === true && turnStatus !== null ? { turnStatusAbove: true } : {}),
-        ...(linePlacement === 'merged' && turnStatus !== null && turnKey === activeTurnKey
-          ? { turnStatusLive: true as const }
-          : {}),
+        ...(turnWorkSummary && { turnWorkSummary }),
+        ...(bar?.above === true && turnStatus !== null && { turnStatusAbove: true }),
+        ...(linePlacement === 'merged' &&
+          turnStatus !== null &&
+          turnKey === activeTurnKey && { turnStatusLive: true as const }),
         turnExpanded: turnKey ? expandedTurnIds.has(turnKey) : false,
         // Pass row keys to one stable handler; per-row closures defeat memoization and render-time ref caches can leak discarded state.
         turnKey: turnKey && fold.foldableTurnKeys.has(turnKey) ? turnKey : undefined,
-        ...(turnKey === message.id ? { opensTurn: true as const } : {}),
-        ...(turnKey !== undefined && answers.automationTurns.has(turnKey)
-          ? { inAutomationTurn: true as const }
-          : {}),
-        ...(turnKey !== undefined && answers.actingTurns.has(turnKey)
-          ? { inActingTurn: true as const }
-          : {}),
+        ...(turnKey === message.id && { opensTurn: true as const }),
+        ...(turnKey !== undefined &&
+          answers.automationTurns.has(turnKey) && { inAutomationTurn: true as const }),
+        ...(turnKey !== undefined &&
+          answers.actingTurns.has(turnKey) && { inActingTurn: true as const }),
         // A bot's answer that drew only its marker keeps just its turn's bar, as a folded row does.
-        ...(fold.foldedRows.has(index) || answers.undrawnRows.has(index)
-          ? { foldedAway: true }
-          : {}),
-        ...(receipts?.has(message.id) ? { hasReceipt: true } : {}),
+        ...((fold.foldedRows.has(index) || answers.undrawnRows.has(index)) && { foldedAway: true }),
+        ...(fold.foldedToolRows.has(index) && { toolsFolded: true as const }),
+        ...(receipts?.has(message.id) && { hasReceipt: true }),
         // Without a user boundary, session working state remains authoritative; bridge chat knows only its synthetic stream row is live.
         activeTurnIsWorking: enabled
           ? inLiveWorkingTurn(index)

@@ -162,6 +162,7 @@ export function MobileBotGroupTurn({
   onStop,
   onReply,
   client,
+  hostKey,
   visible = true,
   folderId
 }: {
@@ -171,6 +172,7 @@ export function MobileBotGroupTurn({
   line?: BotGroupMessage
   detached?: true
   client: RpcClient
+  hostKey?: string
   visible?: boolean
   folderId?: string
   session?: {
@@ -236,16 +238,10 @@ export function MobileBotGroupTurn({
   const identity = useMemo(
     () => ({
       name: turn.botName,
-      avatar: mobileBotAvatarSource({
-        id: turn.botId,
-        name: turn.botName,
-        avatar: turn.avatar,
-        avatarColor: turn.avatarColor,
-        avatarOutfit: turn.avatarOutfit
-      }),
+      avatar: mobileBotAvatarSource({ ...turn, id: turn.botId, name: turn.botName }, hostKey),
       showName: true
     }),
-    [turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit]
+    [turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit, hostKey]
   )
   const undrawn = useMemo(() => {
     const turnKeys = messages.map(() => turn.operationId)

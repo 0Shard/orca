@@ -13,7 +13,7 @@ describe('bot avatar uploads', () => {
     const client = createFakeRpcClient()
     const shown = new Map<string, string | null>()
     function Avatar({ botId }: { botId: string }) {
-      shown.set(botId, useBotAvatarUpload(botId, `upload:${botId}`))
+      shown.set(botId, useBotAvatarUpload(botId, `upload:${botId}`, 'host-1'))
       return null
     }
     const settle = () => act(async () => {})
@@ -182,5 +182,69 @@ describe('bot avatar uploads', () => {
     expect(preShown.get(preHostA)).toBe(`data:image/png;base64,${pngA}`)
     expect(preShown.get(preHostB)).toBe(`data:image/png;base64,${pngB}`)
     act(() => preRenderer.unmount())
+  })
+
+  it('fails closed to null when hostKey is absent even after host A warms and host B lists a twin botId', async () => {
+    const clientA = createFakeRpcClient()
+    const clientB = createFakeRpcClient()
+    const hostA = 'host-fail-closed-a\nlocal'
+    const hostB = 'host-fail-closed-b\nlocal'
+    const botId = 'twin-fail-closed'
+    const pngA = 'AAAA_FC'
+    const pngB = 'BBBB_FC'
+    const shown = new Map<string, string | null>()
+    function Avatar({ id, hostKey }: { id: string; hostKey?: string }) {
+      shown.set(id, useBotAvatarUpload(botId, 'upload:v1', hostKey))
+      return null
+    }
+    const settle = () => act(async () => {})
+
+    // Host A lists first; start an in-flight read for Host A alongside an unscoped caller.
+    noteListedBots(clientA, hostA, [{ id: botId, avatar: 'upload:v1' }])
+    let renderer!: ReactTestRenderer
+    act(() => {
+      renderer = create(
+        createElement(
+          'View',
+          null,
+          createElement(Avatar, { key: 'a', id: 'a', hostKey: hostA }),
+          createElement(Avatar, { key: 'unscoped', id: 'unscoped' })
+        )
+      )
+    })
+    await settle()
+    expect(clientA.requests).toHaveLength(1)
+    expect(shown.get('unscoped')).toBeNull()
+
+    // While Host A's read is still in flight, Host B lists the twin botId and mounts explicitly.
+    noteListedBots(clientB, hostB, [{ id: botId, avatar: 'upload:v1' }])
+    act(() => {
+      renderer.update(
+        createElement(
+          'View',
+          null,
+          createElement(Avatar, { key: 'a', id: 'a', hostKey: hostA }),
+          createElement(Avatar, { key: 'unscoped', id: 'unscoped' }),
+          createElement(Avatar, { key: 'b', id: 'b', hostKey: hostB })
+        )
+      )
+    })
+    await settle()
+    // Resolve Host A's in-flight read first; unscoped must remain null and Host B must not see Host A's pixels.
+    clientA.requests[0]?.resolve({ id: 'ra', ok: true, result: { png: pngA } })
+    await settle()
+    expect(shown.get('a')).toBe(`data:image/png;base64,${pngA}`)
+    expect(shown.get('unscoped')).toBeNull()
+    expect(shown.get('b')).toBeNull()
+
+    // Resolve Host B's read; Host B renders its own pixels while unscoped still fails closed to null.
+    expect(clientB.requests).toHaveLength(1)
+    clientB.requests[0]?.resolve({ id: 'rb', ok: true, result: { png: pngB } })
+    await settle()
+    expect(shown.get('b')).toBe(`data:image/png;base64,${pngB}`)
+    expect(shown.get('unscoped')).toBeNull()
+    expect(clientA.requests).toHaveLength(1)
+    expect(clientB.requests).toHaveLength(1)
+    act(() => renderer.unmount())
   })
 })

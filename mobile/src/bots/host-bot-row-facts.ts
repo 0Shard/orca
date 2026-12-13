@@ -27,7 +27,7 @@ export type MobileBotAvatarSource =
   /** A picture in hand, such as one just picked. */
   | { kind: 'image'; uri: string }
   /** A bot's uploaded picture, drawn once read; until then, `text`. */
-  | { kind: 'upload'; botId: string; avatar: string; text: string; hostKey?: string }
+  | { kind: 'upload'; hostKey: string; botId: string; avatar: string; text: string }
   | { kind: 'text'; text: string }
 
 /** What a bot's row draws over its home folder's row. */
@@ -112,12 +112,14 @@ export function mobileBotAvatarSource(
   }
   if (parsed?.kind === 'upload' && bot.avatar && bot.id) {
     const resolvedHostKey = hostKey ?? hostKeyOfBot(bot)
-    return {
-      kind: 'upload',
-      botId: bot.id,
-      avatar: bot.avatar,
-      text: botFallback(bot),
-      ...(resolvedHostKey ? { hostKey: resolvedHostKey } : {})
+    if (resolvedHostKey) {
+      return {
+        kind: 'upload',
+        hostKey: resolvedHostKey,
+        botId: bot.id,
+        avatar: bot.avatar,
+        text: botFallback(bot)
+      }
     }
   }
   return { kind: 'text', text: botFallback(bot) }

@@ -78,6 +78,7 @@ export function MobileBotGroupRoom({
   hostName: string
 }) {
   const { groupId, pairedHostId: hostId, executionHost } = place
+  const hostKey = hostBotsKey(hostId, executionHost)
   const styles = useThemedStyles(groupStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -174,7 +175,7 @@ export function MobileBotGroupRoom({
           turn={turn}
           client={client}
           pairedHostClient={pairedHostClient}
-          sourceIdentity={hostBotsKey(hostId, executionHost)}
+          sourceIdentity={hostKey}
           support={support}
           report={report}
           onError={setError}
@@ -239,12 +240,8 @@ export function MobileBotGroupRoom({
             transcript.timeline.map((message) => (
               <MobileBotGroupPost
                 key={message.id}
-                message={message}
-                client={client}
+                {...{ message, client, hostKey, botFolderById, sessions, fontScale }}
                 visible={visible && connected}
-                botFolderById={botFolderById}
-                sessions={sessions}
-                fontScale={fontScale}
                 onStop={(botId) => void stop(botId)}
                 onReply={(botId) =>
                   group && setDraft(botGroupReplyDraft(botId, draft, group, bots))

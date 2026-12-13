@@ -8,7 +8,7 @@ import { botAvatarRead, type ListedBot } from './host-bots-operations'
 const UNDRAWN_PICTURES_BUDGET = 8 * 1024 * 1024
 
 // The client and listing key per (hostKey, botId), so a drawn upload reads from that bot's own host.
-const listedBy = new Map<string, { client: RpcClient; key: string; botId: string }>()
+const listedBy = new Map<string, { client: RpcClient; key: string }>()
 // A drawn upload whose host has not listed it yet: read once it does.
 const waiting = new Map<string, string>()
 // Each (hostKey, botId)'s last picture and the upload versions already asked for; the host answers a bot's current
@@ -20,25 +20,8 @@ const listeners = new Set<() => void>()
 let trimQueued = false
 let readsInTurn: Promise<void> = Promise.resolve()
 
-function uploadScopeKey(botId: string, hostKey?: string): string {
-  return hostKey ? `${hostKey}\0${botId}` : botId
-}
-
-function resolveUploadClient(botId: string, hostKey?: string): RpcClient | undefined {
-  if (hostKey) {
-    return listedBy.get(uploadScopeKey(botId, hostKey))?.client
-  }
-  let matched: RpcClient | undefined
-  for (const entry of listedBy.values()) {
-    if (entry.botId !== botId) {
-      continue
-    }
-    if (matched) {
-      return undefined
-    }
-    matched = entry.client
-  }
-  return matched
+function uploadScopeKey(hostKey: string, botId: string): string {
+  return `${hostKey}\0${botId}`
 }
 
 function subscribe(listener: () => void): () => void {
@@ -52,7 +35,7 @@ export function noteListedBots(
   key: string,
   bots: readonly Pick<ListedBot, 'id' | 'avatar'>[]
 ): void {
-  const listed = new Set(bots.map((bot) => uploadScopeKey(bot.id, key)))
+  const listed = new Set(bots.map((bot) => uploadScopeKey(key, bot.id)))
   for (const [scopeKey, by] of listedBy) {
     // Gone from its host's list: nothing reads it there again. A wait stays, for a list that brings it back.
     if (by.key === key && !listed.has(scopeKey)) {
@@ -60,15 +43,11 @@ export function noteListedBots(
     }
   }
   for (const { id, avatar } of bots) {
-    const scopeKey = uploadScopeKey(id, key)
-    listedBy.set(scopeKey, { client, key, botId: id })
+    const scopeKey = uploadScopeKey(key, id)
+    listedBy.set(scopeKey, { client, key })
     if (avatar && waiting.get(scopeKey) === avatar) {
       waiting.delete(scopeKey)
-      readUpload(id, avatar, key)
-    }
-    if (avatar && waiting.get(id) === avatar) {
-      waiting.delete(id)
-      readUpload(id, avatar)
+      readUpload(key, id, avatar)
     }
   }
 }
@@ -128,13 +107,13 @@ function draw(scopeKey: string): () => void {
   }
 }
 
-function readUpload(botId: string, avatar: string, hostKey?: string): void {
-  const scopeKey = uploadScopeKey(botId, hostKey)
+function readUpload(hostKey: string, botId: string, avatar: string): void {
+  const scopeKey = uploadScopeKey(hostKey, botId)
   const upload = uploads.get(scopeKey) ?? { uri: null, asked: new Set<string>() }
   if (upload.asked.has(avatar)) {
     return
   }
-  const client = resolveUploadClient(botId, hostKey)
+  const client = listedBy.get(scopeKey)?.client
   if (!client) {
     waiting.set(scopeKey, avatar)
     return
@@ -162,20 +141,20 @@ function readUpload(botId: string, avatar: string, hostKey?: string): void {
     })
 }
 
-/** The bot's uploaded picture, read once per upload when first drawn; null until then or when unreadable. */
+/** The bot's uploaded picture for `(hostKey, botId)`, read once per upload when first drawn; fails closed to null without `hostKey`. */
 export function useBotAvatarUpload(
   botId: string | null,
   avatar: string | null,
-  hostKey?: string
+  hostKey?: string | null
 ): string | null {
-  const scopeKey = botId && avatar ? uploadScopeKey(botId, hostKey) : null
+  const scopeKey = botId && avatar && hostKey ? uploadScopeKey(hostKey, botId) : null
   // Apart from the read, so a new upload version never lets go of the picture it replaces.
   useEffect(() => (scopeKey ? draw(scopeKey) : undefined), [scopeKey])
   useEffect(() => {
-    if (botId && avatar) {
-      readUpload(botId, avatar, hostKey)
+    if (hostKey && botId && avatar) {
+      readUpload(hostKey, botId, avatar)
     }
-  }, [botId, avatar, hostKey])
+  }, [hostKey, botId, avatar])
   const read = () => (scopeKey ? (uploads.get(scopeKey)?.uri ?? null) : null)
   return useSyncExternalStore(subscribe, read, read)
 }

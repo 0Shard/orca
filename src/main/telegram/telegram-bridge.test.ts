@@ -765,14 +765,7 @@ describe('TelegramBridge', () => {
       options: [{ id: 'allow', label: 'Allow' }]
     }
 
-    // Duplicate delivery of first prompt posts once.
-    watchListener!({
-      kind: 'prompt',
-      conversation: { source: 'telegram', externalId },
-      worktreeId: 'ws-scout',
-      paneKey: 'pane-1',
-      prompt: first
-    })
+    // Duplicate delivery of an already-open prompt posts once.
     watchListener!({
       kind: 'prompt',
       conversation: { source: 'telegram', externalId },
@@ -788,8 +781,15 @@ describe('TelegramBridge', () => {
         )
       ).toHaveLength(1)
     )
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: first
+    })
 
-    // First resolves in Orca and second is emitted (even twice) -> first retired, second posted once.
+    // First resolves in Orca and second is emitted -> first retired, second posted once even if repeated.
     watchListener!({
       kind: 'prompt',
       conversation: { source: 'telegram', externalId },
@@ -806,13 +806,6 @@ describe('TelegramBridge', () => {
       paneKey: 'pane-1',
       prompt: second
     })
-    watchListener!({
-      kind: 'prompt',
-      conversation: { source: 'telegram', externalId },
-      worktreeId: 'ws-scout',
-      paneKey: 'pane-1',
-      prompt: second
-    })
     await vi.waitFor(() =>
       expect(
         fake.recordedCalls.filter(
@@ -821,6 +814,13 @@ describe('TelegramBridge', () => {
         )
       ).toHaveLength(1)
     )
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: second
+    })
     await vi.waitFor(() =>
       expect(
         fake.recordedCalls.some(

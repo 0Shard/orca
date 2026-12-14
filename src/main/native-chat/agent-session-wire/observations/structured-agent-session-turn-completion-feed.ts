@@ -134,10 +134,11 @@ export class StructuredAgentSessionTurnCompletionFeed {
     options?: { historical?: boolean }
   ): void {
     const session = this.deps.sessions.get(sessionId)
-    if (session) {
-      const { epoch, sequence, state, usageLimitCut = null } = projection
-      this.observeState(sessionId, session, { epoch, sequence }, state, options, usageLimitCut)
+    if (!session) {
+      return
     }
+    const { epoch, sequence, state, usageLimitCut = null } = projection
+    this.observeState(sessionId, session, { epoch, sequence }, state, options, usageLimitCut)
   }
 
   private observeState(

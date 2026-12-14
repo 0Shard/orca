@@ -7,7 +7,6 @@ import type { Delivery } from '../external-conversations/external-conversation-t
 import { resolveLarkDeliveryTarget } from './lark-bridge-delivery'
 import { buildResolvedPromptCard } from './lark-cards'
 import { asLarkString } from './lark-http-transport'
-import { parseLarkConversationExternalId } from './lark-message-text'
 import {
   larkPromptTitle,
   patchResolvedLarkPromptCard,
@@ -25,8 +24,6 @@ import type {
 import type { LarkStateStore } from './lark-state-store'
 import type { LarkCardActionEvent, LarkCardActionResponse } from './lark-ws-events'
 
-export type LarkInFlightPrompt = { answered?: { answeredWith?: string } }
-
 export type LarkPromptBridgeDeps = {
   seam: () => ExternalConversationSeam | null
   host: () => ExternalConversationHost
@@ -36,7 +33,6 @@ export type LarkPromptBridgeDeps = {
   resolveActorName?: (appId: string, openId: string) => string
   getRouter: () => LarkRouter
   replyInThreadDisabled: Set<string>
-  postingPrompts: Map<string, LarkInFlightPrompt>
 }
 
 const toast = (type: 'info' | 'success' | 'warning', content: string): LarkCardActionResponse => ({
@@ -90,23 +86,15 @@ export async function handleLarkPromptSeamEvent(
   event: Extract<ConversationEvent, { kind: 'prompt' }>
 ): Promise<void> {
   const { externalId } = event.conversation
-  const promptKey = `${externalId}\0${event.prompt.promptId}`
+  const router = deps.getRouter()
   if (event.answered) {
-    const inFlight = deps.postingPrompts.get(promptKey)
-    if (inFlight) {
-      inFlight.answered = { answeredWith: event.answeredWith }
-    }
-    const open = deps.getRouter().takePendingPrompts(externalId, event.prompt.promptId)
+    const open = router.takePendingPrompts(externalId, event.prompt.promptId)
     for (const prompt of open) {
       await patchRetiredLarkPromptCard(client, prompt, event.answeredWith)
     }
     return
   }
-  const router = deps.getRouter()
-  if (
-    deps.postingPrompts.has(promptKey) ||
-    router.hasPendingPrompt(externalId, event.prompt.promptId)
-  ) {
+  if (router.hasPendingPrompt(externalId, event.prompt.promptId)) {
     return
   }
   const target = resolveLarkDeliveryTarget(
@@ -118,28 +106,15 @@ export async function handleLarkPromptSeamEvent(
   if (!target) {
     return
   }
-  const inFlight: LarkInFlightPrompt = {}
-  deps.postingPrompts.set(promptKey, inFlight)
-  try {
-    const registered = await postLarkPromptCard(
-      client,
-      target,
-      externalId,
-      event.prompt,
-      deps.replyInThreadDisabled
-    )
-    if (!registered) {
-      return
-    }
-    if (inFlight.answered) {
-      await patchRetiredLarkPromptCard(client, registered, inFlight.answered.answeredWith)
-    } else {
-      router.registerPendingPrompt(registered)
-    }
-  } finally {
-    if (deps.postingPrompts.get(promptKey) === inFlight) {
-      deps.postingPrompts.delete(promptKey)
-    }
+  const registered = await postLarkPromptCard(
+    client,
+    target,
+    externalId,
+    event.prompt,
+    deps.replyInThreadDisabled
+  )
+  if (registered) {
+    router.registerPendingPrompt(registered)
   }
 }
 
@@ -156,7 +131,7 @@ export async function answerLarkPrompt(
   }
   const host = deps.host()
   const key = { source: 'lark' as const, externalId: click.externalId }
-  const prompt = resolvePromptForClick(deps, click, seam.pendingPrompt?.(host, key) ?? null)
+  const prompt = resolvePromptForClick(deps, click, seam.pendingPrompt?.(key) ?? null)
   if (prompt.ownerOnly && role !== 'owner') {
     return { status: 'owner_only' }
   }
@@ -183,32 +158,37 @@ export async function answerLarkPrompt(
     return { status: 'answered' }
   }
   if (delivery.outcome === 'refused' && delivery.reason === 'prompt_not_pending') {
-    deps.getRouter().deletePendingPrompt(click.appId, click.openMessageId)
-    const currentPrompt = seam.pendingPrompt?.(host, key) ?? null
+    const router = deps.getRouter()
+    router.deletePendingPrompt(click.appId, click.openMessageId)
+    const currentPrompt = seam.pendingPrompt?.(key) ?? null
     let repostedKind: 'approval' | 'question' | undefined
     if (
       currentPrompt &&
       currentPrompt.promptId !== prompt.promptId &&
       currentPrompt.kind !== 'unsupported'
     ) {
-      const client = deps.getClient(click.appId)
-      const target = resolveLarkDeliveryTarget(
-        deps.stateStore,
-        deps.getBotNameForApp,
-        click.appId,
-        click.externalId
-      )
-      if (client && target) {
-        const registered = await postLarkPromptCard(
-          client,
-          target,
-          click.externalId,
-          currentPrompt,
-          deps.replyInThreadDisabled
+      if (router.hasPendingPrompt(click.externalId, currentPrompt.promptId)) {
+        repostedKind = currentPrompt.kind
+      } else {
+        const client = deps.getClient(click.appId)
+        const target = resolveLarkDeliveryTarget(
+          deps.stateStore,
+          deps.getBotNameForApp,
+          click.appId,
+          click.externalId
         )
-        if (registered) {
-          deps.getRouter().registerPendingPrompt(registered)
-          repostedKind = registered.kind
+        if (client && target) {
+          const registered = await postLarkPromptCard(
+            client,
+            target,
+            click.externalId,
+            currentPrompt,
+            deps.replyInThreadDisabled
+          )
+          if (registered) {
+            router.registerPendingPrompt(registered)
+            repostedKind = registered.kind
+          }
         }
       }
     }
@@ -222,10 +202,11 @@ export async function handleLarkAnswerCardAction(input: {
   appId: string
   botName: string
   role: 'owner' | 'member' | null
+  stateStore: LarkStateStore
   pendingPrompts: Map<string, LarkPendingPrompt>
   onPromptAnswer?: LarkRouterDeps['onPromptAnswer']
 }): Promise<LarkCardActionResponse> {
-  const { event, appId, botName, role, pendingPrompts, onPromptAnswer } = input
+  const { event, appId, botName, role, stateStore, pendingPrompts, onPromptAnswer } = input
   if (!role) {
     return toast('warning', `Only authorized members can answer ${botName}.`)
   }
@@ -234,13 +215,13 @@ export async function handleLarkAnswerCardAction(input: {
   const optionId = asLarkString(event.actionValue.optionId)
   const actionExternalId = asLarkString(event.actionValue.externalId)
   const actionPromptId = asLarkString(event.actionValue.promptId)
-  if (actionExternalId) {
-    const parsed = parseLarkConversationExternalId(actionExternalId)
-    if (!parsed || parsed.appId !== appId) {
+  const externalId = actionExternalId ?? mapped?.externalId
+  if (externalId) {
+    const target = resolveLarkDeliveryTarget(stateStore, () => botName, appId, externalId)
+    if (!target || target.chatId !== event.openChatId) {
       return toast('info', 'This prompt has already been resolved.')
     }
   }
-  const externalId = actionExternalId ?? mapped?.externalId
   const promptId = actionPromptId ?? mapped?.promptId
   const staleTitle = mapped?.title ?? botName
   if (!optionId || !externalId || !promptId) {

@@ -7,8 +7,7 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
   CONNECTOR_PROMPT_LIMITS,
-  type ConnectorAnswer,
-  type ConnectorPrompt
+  type ConnectorAnswer
 } from '../../shared/connectors/connector-cloud-contract'
 import { readAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { agentSessionPromptQuestions } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
@@ -21,10 +20,7 @@ import {
   type ConversationChatHost,
   currentChat
 } from './external-conversation-chat'
-import type { ExternalConversationHost } from './external-conversation-host'
-import { findLink, type ExternalConversationLinkStore } from './external-conversation-links'
-import { promptAudience } from './external-conversation-prompt-audience'
-import { refused, type ConversationKey, type Delivery } from './external-conversation-types'
+import { refused, type Delivery } from './external-conversation-types'
 
 /** The first pending prompt as of the chat's last status publish. */
 function pendingItem(
@@ -210,28 +206,6 @@ export async function answerChatPrompt(
   } catch {
     return { outcome: 'unknown', reason: 'writer_failed' }
   }
-}
-
-/** The prompt a linked conversation is currently waiting on, with its audience when it is a bot chat. */
-export function pendingConversationPrompt(
-  store: ExternalConversationLinkStore,
-  host: ExternalConversationHost,
-  key: ConversationKey
-): ConnectorPrompt | null {
-  const linked = findLink(store, key)
-  if (!linked) {
-    return null
-  }
-  const chat = currentChat(host.chat)
-  const prompt = pendingChatPrompt(chat, linked.link)
-  if (!prompt) {
-    return null
-  }
-  if (!linked.link.bot) {
-    return prompt
-  }
-  const opener = chat?.publishedWork(linked.link.sessionId)?.activeTurnOpener ?? null
-  return { ...prompt, ...promptAudience(linked.link, prompt, opener) }
 }
 
 export function chatPromptFacts(chats: ConversationChatHost | undefined) {

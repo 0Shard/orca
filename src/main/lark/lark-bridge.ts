@@ -16,7 +16,6 @@ import {
 import {
   answerLarkPrompt,
   handleLarkPromptSeamEvent,
-  type LarkInFlightPrompt,
   type LarkPromptBridgeDeps
 } from './lark-prompt-actions'
 import { buildStatusCard } from './lark-cards'
@@ -64,7 +63,6 @@ export class LarkBridge {
   private readonly patchThrottleMs: number
   private readonly turns = new Map<string, ActiveLarkTurnUi[]>()
   private readonly replyInThreadDisabled = new Set<string>()
-  private readonly postingPrompts = new Map<string, LarkInFlightPrompt>()
   private readonly drainer: LarkReplyDrainer
   private unwatch: (() => void) | null = null
 
@@ -103,7 +101,6 @@ export class LarkBridge {
     this.unwatch?.()
     this.unwatch = null
     this.turns.clear()
-    this.postingPrompts.clear()
     this.drainer.stop()
   }
 
@@ -117,11 +114,6 @@ export class LarkBridge {
     for (const key of this.replyInThreadDisabled) {
       if (key.startsWith(prefix)) {
         this.replyInThreadDisabled.delete(key)
-      }
-    }
-    for (const key of this.postingPrompts.keys()) {
-      if (key.startsWith(prefix)) {
-        this.postingPrompts.delete(key)
       }
     }
     this.drainer.clearApp(appId)
@@ -227,8 +219,7 @@ export class LarkBridge {
   private promptDeps(): LarkPromptBridgeDeps {
     return {
       ...this.deps,
-      replyInThreadDisabled: this.replyInThreadDisabled,
-      postingPrompts: this.postingPrompts
+      replyInThreadDisabled: this.replyInThreadDisabled
     }
   }
 

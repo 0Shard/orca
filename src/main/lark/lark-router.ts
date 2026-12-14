@@ -223,6 +223,7 @@ export class LarkRouter {
       appId: app.appId,
       botName: bot.name,
       role,
+      stateStore: this.deps.stateStore,
       pendingPrompts: this.pendingPrompts,
       onPromptAnswer: this.deps.onPromptAnswer
     })

@@ -80,8 +80,9 @@ export class ChatTurns {
       : this.told.has(link.paneKey) || this.owns(link)
   }
 
-  shownPrompt = (linked: LinkedConversation, tellStart: boolean): ConnectorPrompt | null =>
-    this.prompts.shownPrompt(linked, tellStart)
+  shownPrompt(linked: LinkedConversation, tellStart: boolean): ConnectorPrompt | null {
+    return this.prompts.shownPrompt(linked, tellStart)
+  }
 
   /** Why `hears` holds, for a snapshot's trace. */
   heardBy(link: ExternalConversationLink): 'told' | 'delivery' | 'report' | 'none' {
@@ -139,14 +140,15 @@ export class ChatTurns {
   }
 
   /** The message that opened the turn the chat's host runs now, when it can be read. */
-  private openerOf = (paneKey: string): string | undefined => {
+  private openerOf(paneKey: string): string | undefined {
     const sessionId = this.deps.linkedFor(paneKey)?.link.sessionId
     return sessionId === undefined ? undefined : this.deps.turnOpener(sessionId)?.itemId
   }
 
   /** The chat's running turn, once its conversation was told it started; null for any other. */
-  toldTurn = (paneKey: string): number | null =>
-    this.told.has(paneKey) ? (this.startedAt.get(paneKey) ?? null) : null
+  toldTurn(paneKey: string): number | null {
+    return this.told.has(paneKey) ? (this.startedAt.get(paneKey) ?? null) : null
+  }
 
   /** A turn starts when the lead starts working, except on resuming from an answered prompt. */
   observe(paneKey: string): void {
@@ -225,12 +227,10 @@ export class ChatTurns {
       this.deps.chatTurnOrigin(news.sessionId, this.startedAt.get(paneKey) ?? null)
       this.startedAt.delete(paneKey)
       this.told.delete(paneKey)
-      this.prompts.forgetEmitted(paneKey)
       this.dates.forget(paneKey)
       return
     }
     if (news.kind !== 'prompt') {
-      this.prompts.forgetEmitted(paneKey)
       this.deps.turnEnded?.(paneKey)
     }
     const linked = this.deps.linkedFor(paneKey)
@@ -247,7 +247,7 @@ export class ChatTurns {
     const at = conversationPane(linked.link, linked.workspace.worktreeId)
     const shared = linked.link.bot?.kind === 'bot-chat'
     if (news.kind === 'prompt') {
-      const prompt = this.prompts.nextPromptToEmit(linked)
+      const prompt = this.shownPrompt(linked, true)
       if (prompt) {
         this.deps.emit({ kind: 'prompt', ...at, prompt })
       }

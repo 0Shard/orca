@@ -12,7 +12,7 @@ import {
   watchChatNews
 } from './external-conversation-chat'
 import { answerConversation } from './external-conversation-answer'
-import { chatPromptFacts, pendingConversationPrompt } from './external-conversation-chat-prompts'
+import { chatPromptFacts } from './external-conversation-chat-prompts'
 import { botChatFor } from './external-conversation-bots'
 import {
   ChatDeliveries,
@@ -96,9 +96,10 @@ export class ExternalConversationSeam {
     this.chatDeliveries.clear()
   }
 
-  /** The prompt this conversation is currently waiting on, if any. */
-  pendingPrompt(host: ExternalConversationHost, key: ConversationKey): ConnectorPrompt | null {
-    return pendingConversationPrompt(this.deps.store, host, key)
+  /** The prompt currently visible to this watched conversation, if any. */
+  pendingPrompt(key: ConversationKey): ConnectorPrompt | null {
+    const linked = this.events ? findLink(this.deps.store, key) : null
+    return linked ? this.events!.chats.shownPrompt(linked, false) : null
   }
 
   answer(

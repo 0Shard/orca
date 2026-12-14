@@ -88,7 +88,9 @@ describe('ExternalConversationSeam queued prompts', () => {
     }
   })
 
-  function createHarness() {
+  function createHarness(
+    options: { promptsAudience?: boolean; openerOrigin?: 'connector' | 'orca' } = {}
+  ) {
     vi.useFakeTimers()
     let now = 1_000
     let seq = 0
@@ -139,8 +141,9 @@ describe('ExternalConversationSeam queued prompts', () => {
       body: {
         kind: 'message',
         role: 'user',
-        origin: 'connector',
-        connectorConversation: CONVERSATION,
+        ...(options.openerOrigin === 'orca'
+          ? {}
+          : { origin: 'connector' as const, connectorConversation: CONVERSATION }),
         blocks: [{ type: 'text', text: 'run checks' }]
       }
     }
@@ -213,7 +216,7 @@ describe('ExternalConversationSeam queued prompts', () => {
       readHookRow: () => row,
       onAgentPaneChange: () => () => {},
       onWorkspaceRemoved: () => () => {},
-      promptsAudience: () => true
+      promptsAudience: () => options.promptsAudience ?? true
     })
 
     const events: (ConversationEvent | ConversationSnapshot)[] = []
@@ -263,7 +266,7 @@ describe('ExternalConversationSeam queued prompts', () => {
     publish([p2])
 
     expect(livePrompts().map((e) => e.prompt.promptId)).toEqual(['p1', 'p2'])
-    expect(seam.pendingPrompt(host, CONVERSATION)?.promptId).toBe('p2')
+    expect(seam.pendingPrompt(CONVERSATION)?.promptId).toBe('p2')
 
     // Unrelated observation while p2 stays pending does not re-emit p2.
     publish([p2])
@@ -302,6 +305,49 @@ describe('ExternalConversationSeam queued prompts', () => {
       answered: true,
       answeredWith: 'Allow'
     })
+
+    unwatch()
+    seam.dispose('connectors_disabled')
+  })
+
+  it('shows the open prompt to a second conversation that takes over the chat mid-prompt', () => {
+    const { seam, events, publish, unwatch } = createHarness()
+    const p1 = approvalItem('p1', 'Bash', 2)
+
+    publish([])
+    publish([p1])
+    vi.runOnlyPendingTimers()
+
+    const larkConversation = { source: 'lark' as const, externalId: 'cli_a1b2c3:oc_dm_takeover' }
+    seam.linkChat(larkConversation, {
+      worktreeId: WORKTREE_ID,
+      sessionId: SESSION_ID,
+      agent: 'claude',
+      bot: { kind: 'bot-chat', botId: 'bot-1' }
+    })
+
+    const larkPrompts = events.filter(
+      (e): e is Extract<ConversationEvent, { kind: 'prompt' }> =>
+        e.kind === 'prompt' && !e.answered && e.conversation.source === 'lark'
+    )
+    expect(larkPrompts.map((e) => e.prompt.promptId)).toEqual(['p1'])
+
+    unwatch()
+    seam.dispose('connectors_disabled')
+  })
+
+  it('withholds Orca-typed turn prompts from pendingPrompt when promptsAudience is off', () => {
+    const { seam, publish, unwatch } = createHarness({
+      promptsAudience: false,
+      openerOrigin: 'orca'
+    })
+    const p1 = approvalItem('p1', 'Bash', 2)
+
+    publish([])
+    publish([p1])
+    vi.runOnlyPendingTimers()
+
+    expect(seam.pendingPrompt(CONVERSATION)).toBeNull()
 
     unwatch()
     seam.dispose('connectors_disabled')

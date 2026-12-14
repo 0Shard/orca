@@ -36,8 +36,7 @@ function makePromptSeam() {
       return () => listeners.delete(listener)
     },
     linkedChat: () => null,
-    pendingPrompt: (_host: unknown, key: { externalId: string }) =>
-      livePrompts.get(key.externalId) ?? null,
+    pendingPrompt: (key: { externalId: string }) => livePrompts.get(key.externalId) ?? null,
     answer: async (
       _host: unknown,
       key: { externalId: string },
@@ -368,6 +367,7 @@ describe('Lark prompt lifecycle', () => {
     services.push(restarted)
     await restarted.start()
     await server.waitForClient(APP_SCOUT)
+    await server.waitForClient(APP_PIP)
 
     // Non-owner cannot approve an approval card after restart.
     const memberAfterRestart = await server.pushEvent(APP_SCOUT, 'card.action.trigger', {
@@ -401,6 +401,25 @@ describe('Lark prompt lifecycle', () => {
         }
       },
       context: { open_message_id: restartCardOp.messageId, open_chat_id: 'oc_dm_no_turn' }
+    })
+    expect(fake.answers).toHaveLength(answersBeforeCrossApp)
+
+    // Forwarded card clicked from a different chat is ignored without calling seam.answer.
+    const forwardedAck = await server.pushEvent(APP_SCOUT, 'card.action.trigger', {
+      operator: { open_id: 'ou_owner_ada' },
+      action: {
+        tag: 'button',
+        value: {
+          action: 'answer',
+          promptId: 'prompt_survives_restart',
+          optionId: 'allow',
+          externalId: dmExternalId
+        }
+      },
+      context: { open_message_id: restartCardOp.messageId, open_chat_id: 'oc_other_chat' }
+    })
+    expect(forwardedAck.ackData).toEqual({
+      toast: { type: 'info', content: 'This prompt has already been resolved.' }
     })
     expect(fake.answers).toHaveLength(answersBeforeCrossApp)
 
@@ -514,14 +533,45 @@ describe('Lark prompt lifecycle', () => {
       }
     })
     expect(
-      server.ops.some(
+      server.ops.filter(
         (op) =>
           op.kind === 'send' &&
           op.targetId === 'oc_dm_no_turn' &&
           op.content?.includes('Approve Write') &&
           op.content?.includes('write config.json')
       )
-    ).toBe(true)
+    ).toHaveLength(1)
     expect(restarted.router.hasPendingPrompt(dmExternalId, 'prompt_current_live')).toBe(true)
+
+    // A second stale click while prompt_current_live is already open skips double-posting but keeps the notice.
+    fake.setNextAnswerOutcome({ outcome: 'refused', reason: 'prompt_not_pending' })
+    const secondStale = await server.pushEvent(APP_SCOUT, 'card.action.trigger', {
+      operator: { open_id: 'ou_owner_ada' },
+      action: {
+        tag: 'button',
+        value: {
+          action: 'answer',
+          promptId: 'prompt_survives_restart',
+          optionId: 'allow',
+          externalId: dmExternalId
+        }
+      },
+      context: { open_message_id: restartCardOp.messageId, open_chat_id: 'oc_dm_no_turn' }
+    })
+    expect(secondStale.ackData).toMatchObject({
+      toast: {
+        type: 'info',
+        content: 'This prompt is no longer pending. Sent the current approval below.'
+      }
+    })
+    expect(
+      server.ops.filter(
+        (op) =>
+          op.kind === 'send' &&
+          op.targetId === 'oc_dm_no_turn' &&
+          op.content?.includes('Approve Write') &&
+          op.content?.includes('write config.json')
+      )
+    ).toHaveLength(1)
   })
 })

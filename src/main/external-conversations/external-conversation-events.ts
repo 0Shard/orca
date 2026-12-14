@@ -152,7 +152,7 @@ export type ConversationEventsDeps = {
 /** Linked chats' events: turn starts from their status rows, prompts and ends from their host's feed. */
 export class ConversationEvents {
   private readonly listeners = new Set<ConversationWatchListener>()
-  private readonly chats: ChatTurns
+  readonly chats: ChatTurns
   private readonly answered = new AnsweredPrompts({
     working: (paneKey) =>
       this.linkedFor(paneKey) !== null && conversationWorking(this.deps.readHookRow(paneKey)),

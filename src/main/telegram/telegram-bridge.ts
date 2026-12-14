@@ -17,11 +17,12 @@ import type { TelegramBotApiClient } from './telegram-bot-api'
 import {
   buildStopKeyboard,
   deliverTelegramAnswer,
+  postTelegramPrompt,
   resolveTelegramCallback,
+  retireTelegramPrompt,
   telegramReplyAccount,
   type PendingTelegramPrompt
 } from './telegram-bridge-delivery'
-import { TelegramPromptTracker } from './telegram-prompt-tracker'
 import { TelegramTurnSlots } from './telegram-bridge-slots'
 import { prepareInboundTelegramText, type SaveTelegramFile } from './telegram-media'
 import { drainTelegramOutboxForBot, TelegramAnswerProgress } from './telegram-reply-drain'
@@ -48,7 +49,6 @@ export type TelegramBridgeDeps = {
 export class TelegramBridge {
   private readonly slots: TelegramTurnSlots
   private readonly prompts = new Map<string, PendingTelegramPrompt>()
-  private readonly promptTracker = new TelegramPromptTracker(this.prompts)
   private readonly draining = new Map<string, Promise<void>>()
   // A wake during a drain: that drain reads again once it finishes, so a reply filled after its read
   // is not left owed.
@@ -84,7 +84,6 @@ export class TelegramBridge {
   clearBot(id?: string): void {
     this.slots.clearBot(id)
     this.progress.clearBot(id)
-    this.promptTracker.clearBot(id)
     for (const [botId, timer] of this.retryTimers.entries()) {
       if (!id || botId === id) {
         clearTimeout(timer)
@@ -281,13 +280,23 @@ export class TelegramBridge {
           .catch(() => undefined)
       }
     } else if (event.kind === 'prompt' && event.answered) {
-      await this.promptTracker.retire(client, {
+      await retireTelegramPrompt(client, this.prompts, {
         externalId,
         promptId: event.prompt.promptId,
         answeredWith: event.answeredWith
       })
     } else if (event.kind === 'prompt') {
-      await this.promptTracker.postOnce(client, target, externalId, event.prompt)
+      if (
+        [...this.prompts.values()].some(
+          (e) => e.externalId === externalId && e.promptId === event.prompt.promptId
+        )
+      ) {
+        return
+      }
+      const posted = await postTelegramPrompt(client, target, externalId, event.prompt)
+      if (posted) {
+        this.prompts.set(posted.token, posted.entry)
+      }
     } else if (event.kind === 'turn-ended') {
       const bot = this.deps.getBotForTelegramId(target.telegramBotId)
       if (event.origin === 'local' && bot?.telegramMirror && event.lastAssistantMessage?.trim()) {

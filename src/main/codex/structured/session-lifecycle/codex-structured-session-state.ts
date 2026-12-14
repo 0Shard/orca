@@ -39,6 +39,8 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   args: string[]
   cwd: string
   codexHome: string | null
+  /** Host account id selected for this launch, so same-home account switches are detected. */
+  accountId?: string
   resumeThreadId: string | null
   /** Replace an unsaved thread created by this session; never supersede a proven resume. */
   supersedeIfUnsaved?: boolean

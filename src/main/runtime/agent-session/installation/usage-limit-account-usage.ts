@@ -21,6 +21,7 @@ import { restartIdleAgyChats } from '../../rpc/methods/accounts/antigravity-chat
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import {
   activeCooldownStateKey,
+  claudeCodexLaunchAccountId,
   claudeCodexUsableStartAccount,
   earliestOtherCoolingDownAccountResetAt,
   readCodexLaunchHome,
@@ -205,6 +206,10 @@ export function withSavedAccounts(
   return {
     ...sources,
     ...accounts,
+    launchAccountId: (record: AgentSessionRecord) =>
+      record.provider === 'antigravity'
+        ? accounts.launchAccountId(record)
+        : claudeCodexLaunchAccountId(record, readSettings()),
     subscribeAccounts: (changed: () => void) =>
       subscribeUsageLimitAccounts(accounts.subscribeAccounts, onSettingsChanged, changed),
     usableStartAccount: (record: AgentSessionRecord, now = Date.now()) =>

@@ -67,6 +67,18 @@ export function accountCoolingDownOrSpent(
   return until
 }
 
+/** Selected host account id for Claude/Codex, so same-home account switches compare by id. */
+export function claudeCodexLaunchAccountId(
+  record: Pick<AgentSessionRecord, 'provider' | 'location'>,
+  settings: UsableAccountSettings
+): string | undefined {
+  const { provider } = record
+  if ((provider !== 'claude' && provider !== 'codex') || record.location.wslDistro !== null) {
+    return undefined
+  }
+  return hostSelectionId(provider, settings) ?? HOST_SYSTEM_DEFAULT_USAGE_IDS[provider]
+}
+
 /** Label of the Claude/Codex account a host chat would start on now when settings and cached usage
  *  show it usable; null when known signed out, cooling down, spent, or unsupported. */
 export function claudeCodexUsableStartAccount(

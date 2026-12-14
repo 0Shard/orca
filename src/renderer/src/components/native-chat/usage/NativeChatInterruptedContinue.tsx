@@ -221,8 +221,7 @@ export function useNativeChatInterruptedContinuation(input: {
       usageLimitCut:
         input.isWorking || switchHold || usageLimitMoved ? null : unresolvedUsageLimitCut,
       usageLimitTurnItemId: switchHold || usageLimitMoved ? null : usageLimitTurnItemId,
-      currentTurnItemId:
-        input.isWorking || switchHold || usageLimitMoved ? null : currentTurnItemId,
+      currentTurnItemId: input.isWorking || switchHold ? null : currentTurnItemId,
       usageLimitSwitchHold: switchHold ? unresolvedUsageLimitCut : null,
       usageLimitAutoContinue,
       usageLimitAutoContinueUnavailable,

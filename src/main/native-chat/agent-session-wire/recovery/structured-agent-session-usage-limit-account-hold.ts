@@ -50,7 +50,7 @@ export class UsageLimitAccountHolds {
   private readonly bindings = new Map<string, UsageLimitAttributionBinding>()
   private readonly providers = new Map<string, string>()
   private readonly movedSince = new Map<string, UsageLimitAccountMove>()
-  private readonly usableMoves = new Map<string, { cut: string; label: string }>()
+  private readonly usableMoves = new Map<string, { cut: string; label: string | null }>()
   private readonly savedAccounts = new UsageLimitSavedAccountResets()
   private readonly relaunched = new UsageLimitRelaunchedCuts()
   private launchHomes = new Map<string, Promise<AgentSessionAccountHome | null>>()
@@ -92,7 +92,7 @@ export class UsageLimitAccountHolds {
     let scope: UsageLimitAccountScope | undefined
     let movedTo: AgentSessionAccountHome | null = null
     let savedMove: UsageLimitSavedAccountMove | null = null
-    let usableMove: { cut: string; label: string } | null = null
+    let usableMove: { cut: string; label: string | null } | null = null
     let relaunchedOn: AgentSessionAccountHome | null = null
     const normalizedHitAccountId =
       record && hit.accountId !== undefined
@@ -181,7 +181,7 @@ export class UsageLimitAccountHolds {
     cut: { turnItemId: string; resetsAt?: number }
   ): string | undefined => {
     const move = this.usableMoves.get(id)
-    return move?.cut === switchFreeIdentity(cut) ? move.label : undefined
+    return move?.cut === switchFreeIdentity(cut) ? (move.label ?? undefined) : undefined
   }
 
   /** Work that cannot be read counts as open. */
@@ -195,9 +195,7 @@ export class UsageLimitAccountHolds {
   ): boolean {
     const holds = usageLimitAttributionBindingHolds(id, host, binding)
     if (!holds) {
-      this.scopes.delete(id)
-      this.bindings.delete(id)
-      this.usableMoves.delete(id)
+      ;[this.scopes, this.bindings, this.usableMoves].forEach((m) => m.delete(id))
       this.relaunched.forget(id)
     }
     return holds
@@ -301,11 +299,15 @@ export class UsageLimitAccountHolds {
     now: number,
     notBefore = 0
   ): boolean {
-    const moved = this.movedSince.get(id)
     const cutId = switchFreeIdentity(cut)
+    const usable = this.usableMoves.get(id)
+    if (usable?.cut === cutId && usable.label === null) {
+      return false
+    }
+    const moved = this.movedSince.get(id)
     const movedFree =
       (this.isMoved?.(id, cut.resetFromSwitch ? { turnItemId: cut.turnItemId } : cut) === true ||
-        this.usableMoves.get(id)?.cut === cutId) &&
+        (usable?.cut === cutId && usable.label !== null)) &&
       moved?.cut === cutId &&
       moved.limitedUntil === undefined
     return isAccountHoldReady({

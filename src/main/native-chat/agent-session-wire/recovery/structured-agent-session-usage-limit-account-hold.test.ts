@@ -482,7 +482,7 @@ it('continues immediately on a usable manual switch (including paused and relaun
   expect(state.holds.ready('chat', state.cut, SWITCHED)).toBe(true)
   launchedFence = 3
 
-  // Known signed-out target B: no usable move, not ready before reset.
+  // Known signed-out target B: no usable move, not ready before or after original reset.
   settings = {
     ...settings,
     claudeManagedAccounts: [
@@ -498,21 +498,23 @@ it('continues immediately on a usable manual switch (including paused and relaun
   state = await run()
   expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
   expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+  expect(state.holds.ready('chat', state.cut, resetsAt + 60_000)).toBe(false)
 
-  // Cooling-down target B: no usable move, not ready before reset.
+  // Cooling-down target B: no usable move, not ready before or after original reset while cooling down.
   settings = {
     activeClaudeManagedAccountId: 'acct-b',
     claudeManagedAccounts: [
       { id: 'acct-a', email: 'work@example.test', lastAuthenticatedAt: ENDED - 10_000 },
       { id: 'acct-b', email: 'personal@example.test', lastAuthenticatedAt: ENDED - 10_000 }
     ],
-    accountCooldowns: { claude: { 'acct-b': resetsAt } }
+    accountCooldowns: { claude: { 'acct-b': resetsAt + 3_600_000 } }
   }
   state = await run()
   expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
   expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+  expect(state.holds.ready('chat', state.cut, resetsAt + 60_000)).toBe(false)
 
-  // Fresh cached spent reading on B: no usable move, not ready before reset.
+  // Fresh cached spent reading on B: no usable move, not ready before or after original reset.
   settings = {
     activeClaudeManagedAccountId: 'acct-b',
     claudeManagedAccounts: [
@@ -522,7 +524,7 @@ it('continues immediately on a usable manual switch (including paused and relaun
   }
   cachedUsage = indexAccountUsageObservations(
     {
-      ...reading({ usedPercent: 100, resetsAt }),
+      ...reading({ usedPercent: 100, resetsAt: resetsAt + 3_600_000 }),
       provider: 'claude',
       updatedAt: SWITCHED - 1_000,
       usageMetadata: { readingAccount: { accountId: 'acct-b', runtime: 'host', wslDistro: null } }
@@ -532,6 +534,7 @@ it('continues immediately on a usable manual switch (including paused and relaun
   state = await run()
   expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
   expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+  expect(state.holds.ready('chat', state.cut, resetsAt + 60_000)).toBe(false)
   cachedUsage = undefined
 
   // Open work on the cut's agent: no move.

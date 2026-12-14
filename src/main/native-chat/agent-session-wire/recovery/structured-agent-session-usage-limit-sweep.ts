@@ -183,7 +183,7 @@ export async function runUsageLimitContinueSweep(args: {
   continuable: (id: string, cut: HostUsageLimitCut) => boolean
   eligible: (id: string, cut: HostUsageLimitCut) => cut is Cut
   publishScheduled: () => Promise<void>
-}): Promise<boolean> {
+}): Promise<{ movedAny: boolean; discardedAttribution: boolean }> {
   const {
     deps,
     holds,
@@ -304,5 +304,5 @@ export async function runUsageLimitContinueSweep(args: {
     send: (id, cut) =>
       sendSwitchedUsageLimitContinue({ deps, holds, cold, attempts, eligible, id, cut })
   })
-  return movedAny || discardedAttribution
+  return { movedAny, discardedAttribution }
 }

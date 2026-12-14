@@ -289,7 +289,7 @@ export class StructuredAgentSessionUsageLimitContinue {
         this.retainShown(visible)
         await this.cold.readUnread(visible)
       }
-      const rerunNeeded = await runUsageLimitContinueSweep({
+      const { movedAny, discardedAttribution } = await runUsageLimitContinueSweep({
         deps: this.deps,
         holds: this.holds,
         cold: this.cold,
@@ -303,15 +303,14 @@ export class StructuredAgentSessionUsageLimitContinue {
         eligible: this.eligible,
         publishScheduled: this.publishScheduled
       })
-      if (rerunNeeded && this.discardReruns < 2) {
-        this.discardReruns += 1
+      const rerunForDiscard = discardedAttribution && this.discardReruns < 2
+      this.discardReruns = rerunForDiscard ? this.discardReruns + 1 : 0
+      if (movedAny || rerunForDiscard) {
         if (scopedIds) {
           scopedIds.forEach((id) => this.pendingHoldIds.add(id))
         } else {
           this.rerun = true
         }
-      } else {
-        this.discardReruns = 0
       }
     } catch (error) {
       this.warn(

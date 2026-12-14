@@ -57,7 +57,7 @@ export async function resolveAttributedMove(args: {
   home: AgentSessionAccountHome
   movedTo: AgentSessionAccountHome | null
   savedMove: UsageLimitSavedAccountMove | null
-  usableMove: { cut: string; label: string } | null
+  usableMove: { cut: string; label: string | null } | null
   scope: UsageLimitAccountScope | undefined
 }> {
   const { record, host, limited, hit, hasOpenWork, readings, witness, now } = args
@@ -68,14 +68,14 @@ export async function resolveAttributedMove(args: {
     movedTo = null
     savedMove = null
   }
-  let usableMove: { cut: string; label: string } | null = null
+  let usableMove: { cut: string; label: string | null } | null = null
   const auto = host.usageLimitAutoContinue
   if (movedTo && !reSignIn && savedMove?.limitedUntil === undefined && auto?.usableStartAccount) {
     const usable = auto.usableStartAccount(record, now)
     if (!usable) {
-      home = compareHome ?? home
       movedTo = null
       savedMove = null
+      usableMove = { cut: hit.cut, label: null }
     } else {
       usableMove = { cut: hit.cut, label: usable.label }
     }

@@ -46,6 +46,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   private stopAccounts?: () => void
   private running = false
   private rerun = false
+  private discardReruns = 0
   private disposed = false
   private readonly pendingHoldIds = new Set<string>()
   private holdWakeScheduled = false
@@ -288,7 +289,7 @@ export class StructuredAgentSessionUsageLimitContinue {
         this.retainShown(visible)
         await this.cold.readUnread(visible)
       }
-      const movedAny = await runUsageLimitContinueSweep({
+      const rerunNeeded = await runUsageLimitContinueSweep({
         deps: this.deps,
         holds: this.holds,
         cold: this.cold,
@@ -302,10 +303,15 @@ export class StructuredAgentSessionUsageLimitContinue {
         eligible: this.eligible,
         publishScheduled: this.publishScheduled
       })
-      if (movedAny && scopedIds) {
-        scopedIds.forEach((id) => this.pendingHoldIds.add(id))
-      } else if (movedAny) {
-        this.rerun = true
+      if (rerunNeeded && this.discardReruns < 2) {
+        this.discardReruns += 1
+        if (scopedIds) {
+          scopedIds.forEach((id) => this.pendingHoldIds.add(id))
+        } else {
+          this.rerun = true
+        }
+      } else {
+        this.discardReruns = 0
       }
     } catch (error) {
       this.warn(

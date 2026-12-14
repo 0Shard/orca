@@ -156,7 +156,14 @@ export function sendSwitchedUsageLimitContinue(args: {
     eligible,
     id,
     cut,
-    onAccepted: () => deps.accountSwitch?.confirmContinued(id, switchCut),
+    onAccepted: () => {
+      const automatic = deps.accountSwitch?.wasSwitched(id, switchCut) === true
+      deps.accountSwitch?.confirmContinued(id, switchCut)
+      const label = automatic ? undefined : holds.usableMoveLabel(id, cut)
+      if (label) {
+        void deps.accountSwitch?.noteMoved(id, cut.turnItemId, label)
+      }
+    },
     onTerminalFailure: (r) => deps.accountSwitch?.failSwitched(id, switchCut, r)
   })
 }
@@ -197,6 +204,7 @@ export async function runUsageLimitContinueSweep(args: {
     scopedIds
   )
   const due: { id: string; cut: Cut; at: number }[] = []
+  let discardedAttribution = false
   for (const id of candidates) {
     if (!deps.sessions.has(id) && !cold.has(id)) {
       continue
@@ -212,7 +220,9 @@ export async function runUsageLimitContinueSweep(args: {
       if (!deps.accountSwitch?.wasSwitched(id, read)) {
         automatic?.collect(id, read)
       }
-      await holds.attribute(id, deps.host, read, deps.now())
+      if (!(await holds.attribute(id, deps.host, read, deps.now()))) {
+        discardedAttribution = true
+      }
     }
     noteLimitedCut(id, read?.signedOut ? null : read)
     const cut = read && holds.withSwitchReset(id, read)
@@ -294,5 +304,5 @@ export async function runUsageLimitContinueSweep(args: {
     send: (id, cut) =>
       sendSwitchedUsageLimitContinue({ deps, holds, cold, attempts, eligible, id, cut })
   })
-  return movedAny
+  return movedAny || discardedAttribution
 }

@@ -17,7 +17,15 @@ import type {
   AutomaticSwitchAdapter,
   AutomaticSwitchProvider
 } from '../../../providers/accounts/automatic-switch-adapter'
-import { createAutomaticSwitchNoteWriter } from '../structured-agent-session-orca-note'
+import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../../shared/agent-session/journal/agent-session-turn-notice'
+import {
+  automaticSwitchMovedToSentence,
+  automaticSwitchNoteClientMessageId
+} from '../../../../shared/agent-session/journal/automatic-switch-note'
+import {
+  createAutomaticSwitchNoteWriter,
+  writeStructuredAgentSessionOrcaNote
+} from '../structured-agent-session-orca-note'
 import {
   createAccountSwitchVerdicts,
   eligibleAccountSwitchCut
@@ -240,5 +248,25 @@ export function createAccountSwitchController(
       }
     }
   }
-  return { ...verdicts, begin }
+  const noteMoved = async (id: string, turnItemId: string, label: string): Promise<void> => {
+    if (!label.trim() || !isUsageLimitChatOpen(store, id)) {
+      return
+    }
+    try {
+      await writeStructuredAgentSessionOrcaNote(
+        host,
+        id,
+        automaticSwitchNoteClientMessageId(turnItemId),
+        {
+          kind: 'status',
+          text: automaticSwitchMovedToSentence(label),
+          tone: 'notice',
+          presentation: AGENT_SESSION_TURN_NOTICE_PRESENTATION
+        }
+      )
+    } catch (error) {
+      warn(error)
+    }
+  }
+  return { ...verdicts, begin, noteMoved }
 }

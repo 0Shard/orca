@@ -34,6 +34,8 @@ import {
   hostShellEnvironmentRevision
 } from '../environment/structured-agent-shell-environment'
 import {
+  activeCooldownStateKey,
+  readCodexLaunchHome,
   usageLimitAccountSources,
   usageLimitAutoContinueSwitchDeps,
   withSavedAccounts
@@ -158,15 +160,18 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
       shellEnvironmentRevision: hostShellEnvironmentRevision,
       claudeLaunchEnv: (value) => this.structuredAgentLaunchEnv('claude', value)
     })
-    const accountSources = withSavedAccounts(sources, () => settings().antigravityChatAuth)
-    const stateKey = (provider: AutomaticAccountSwitchProvider, now: number, extra = '') => {
-      const activeCooldowns = Object.entries(settings().accountCooldowns?.[provider] ?? {})
-        .filter(([, until]) => Number.isFinite(until) && until > now)
-        .map(([key]) => key)
-        .sort()
-        .join(',')
-      return `${accountSources.accountWitness(provider)}:${activeCooldowns}${extra}`
-    }
+    const accountSources = withSavedAccounts(
+      sources,
+      settings,
+      this.requireStore().onSettingsChanged
+    )
+    const stateKey = (p: AutomaticAccountSwitchProvider, now: number, extra = '') =>
+      activeCooldownStateKey(
+        accountSources.accountWitness(p),
+        settings().accountCooldowns?.[p],
+        now,
+        extra
+      )
     const paneMove: AutomaticPaneMoveDeps = {
       isSwitchingEnabled: () => settings().automaticAccountSwitching === true,
       continuesAfterUsageLimit: () => continuesAfterUsageLimit(settings()),
@@ -219,16 +224,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
         snapshotAgyHostPtys: () => this.snapshotAgyHostPtys(),
         claudePaneOf: (pty) => this.claudePaneOf(pty),
         codexPaneAccount: (ptyId) => peekCodexPaneAccount(ptyId),
-        codexLaunchHome: () => {
-          try {
-            const codex = this.accounts.hostAccountSelection('codex')
-            return codex && 'runtimeHomeService' in codex
-              ? codex.runtimeHomeService.resolveHostCodexHomePathForLaunchReadOnly()
-              : undefined
-          } catch {
-            return undefined
-          }
-        },
+        codexLaunchHome: () => readCodexLaunchHome(this.accounts.hostAccountSelection('codex')),
         readLiveTerminalScreenLines: (ptyId) =>
           this.readHeadlessVisibleTerminalState(ptyId).then(
             (state) => state?.lines ?? null,
@@ -252,7 +248,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
       adapters,
       paneMover,
       accountSources,
-      readCooldowns: (provider: AutomaticSwitchProvider) => settings().accountCooldowns?.[provider]
+      readCooldowns: (p: AutomaticSwitchProvider) => settings().accountCooldowns?.[p]
     }
   }
 

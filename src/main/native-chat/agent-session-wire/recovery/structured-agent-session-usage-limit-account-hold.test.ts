@@ -7,6 +7,8 @@ import {
   type NativeChatUsageLimitCut
 } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import { UsageLimitAccountHolds } from './structured-agent-session-usage-limit-account-hold'
+import { usageLimitAccountSources } from '../../../runtime/agent-session/installation/usage-limit-account-usage'
+import { indexAccountUsageObservations } from '../../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { cancelsCut } from './structured-agent-session-usage-limit-disposition'
 import { isOptionalUsageLimitContinueCancel } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-usage-limit-continue'
 
@@ -413,4 +415,135 @@ it('keeps a moved cut schedulable when the only room reading is older than a day
   expect(holds.schedulable('chat', cut, now + 20_000)).toBe(true)
   expect(holds.ready('chat', cut, now + 20_000)).toBe(false)
   expect(refreshes).toBe(1)
+})
+
+it('continues immediately on a usable manual switch (including paused and relaunched), blocks unusable/open-work/switch-back', async () => {
+  const resetsAt = SWITCHED + 3_600_000
+  const limited = { ...CUT, resetsAt }
+  let currentHome = NEXT
+  let launchedFence = 3
+  let openWork = false
+  let settings: Record<string, unknown> = {
+    activeClaudeManagedAccountId: 'acct-b',
+    claudeManagedAccounts: [
+      { id: 'acct-a', email: 'work@example.test', lastAuthenticatedAt: ENDED - 10_000 },
+      { id: 'acct-b', email: 'personal@example.test', lastAuthenticatedAt: ENDED - 10_000 }
+    ]
+  }
+  let cachedUsage: ReadonlyMap<string, ProviderRateLimits> | undefined
+  const sources = usageLimitAccountSources({
+    rateLimits: () => ({
+      usageReadingAccount: () => null,
+      usageReading: () => null,
+      requestUsageReading: () => false,
+      cachedAccountUsage: () => cachedUsage ?? new Map()
+    }),
+    settings: () => settings,
+    shellEnvironment: async () => ({}),
+    shellEnvironmentRevision: () => 1,
+    claudeLaunchEnv: () => ({})
+  })
+  const run = async () => {
+    const holds = new UsageLimitAccountHolds(async () => openWork)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: attribution reads only these fields
+    const host = {
+      store: {
+        getRecord: () => ({
+          provider: 'claude',
+          location: { wslDistro: null },
+          launchedAccount: { fence: launchedFence, accountHome: HIT },
+          lease: { runtimeFence: launchedFence }
+        })
+      },
+      launchAccountHome: async () => currentHome,
+      usageLimitAutoContinue: {
+        accountWitness: sources.accountWitness,
+        usableStartAccount: sources.usableStartAccount
+      }
+    } as unknown as Parameters<UsageLimitAccountHolds['attribute']>[1]
+    await holds.attribute('chat', host, limited, SWITCHED)
+    return { holds, cut: holds.withSwitchReset('chat', limited) }
+  }
+
+  // Usable target B: ready immediately with no grace wait, label set.
+  let state = await run()
+  expect(state.holds.ready('chat', state.cut, SWITCHED)).toBe(true)
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBe('personal@example.test')
+
+  // Paused target B: still usable when manually selected.
+  settings = { ...settings, pausedAccounts: { claude: ['acct-b'] } }
+  state = await run()
+  expect(state.holds.ready('chat', state.cut, SWITCHED)).toBe(true)
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBe('personal@example.test')
+
+  // Relaunched cut (fence 4 > cut fence 3) on A with usable B: ready immediately.
+  launchedFence = 4
+  state = await run()
+  expect(state.holds.ready('chat', state.cut, SWITCHED)).toBe(true)
+  launchedFence = 3
+
+  // Known signed-out target B: no usable move, not ready before reset.
+  settings = {
+    ...settings,
+    claudeManagedAccounts: [
+      { id: 'acct-a', email: 'work@example.test', lastAuthenticatedAt: ENDED - 10_000 },
+      {
+        id: 'acct-b',
+        email: 'personal@example.test',
+        lastAuthenticatedAt: ENDED - 10_000,
+        signedOutAt: ENDED - 5_000
+      }
+    ]
+  }
+  state = await run()
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
+  expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+
+  // Cooling-down target B: no usable move, not ready before reset.
+  settings = {
+    activeClaudeManagedAccountId: 'acct-b',
+    claudeManagedAccounts: [
+      { id: 'acct-a', email: 'work@example.test', lastAuthenticatedAt: ENDED - 10_000 },
+      { id: 'acct-b', email: 'personal@example.test', lastAuthenticatedAt: ENDED - 10_000 }
+    ],
+    accountCooldowns: { claude: { 'acct-b': resetsAt } }
+  }
+  state = await run()
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
+  expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+
+  // Fresh cached spent reading on B: no usable move, not ready before reset.
+  settings = {
+    activeClaudeManagedAccountId: 'acct-b',
+    claudeManagedAccounts: [
+      { id: 'acct-a', email: 'work@example.test', lastAuthenticatedAt: ENDED - 10_000 },
+      { id: 'acct-b', email: 'personal@example.test', lastAuthenticatedAt: ENDED - 10_000 }
+    ]
+  }
+  cachedUsage = indexAccountUsageObservations(
+    {
+      ...reading({ usedPercent: 100, resetsAt }),
+      provider: 'claude',
+      updatedAt: SWITCHED - 1_000,
+      usageMetadata: { readingAccount: { accountId: 'acct-b', runtime: 'host', wslDistro: null } }
+    },
+    []
+  )
+  state = await run()
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
+  expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+  cachedUsage = undefined
+
+  // Open work on the cut's agent: no move.
+  openWork = true
+  state = await run()
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
+  expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
+  openWork = false
+
+  // Switched back to A: no move.
+  currentHome = HIT
+  state = await run()
+  expect(state.holds.usableMoveLabel('chat', state.cut)).toBeUndefined()
+  expect(state.holds.ready('chat', state.cut, SWITCHED + 60_000)).toBe(false)
 })

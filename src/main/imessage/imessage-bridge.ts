@@ -96,8 +96,12 @@ export function createIMessageBridge(binding: Binding, deps: BridgeDeps) {
     if (!('prompt' in item)) {
       return
     }
-    if (!item.prompt || ('answered' in item && item.answered)) {
+    if (!item.prompt) {
       pending = null
+    } else if ('answered' in item && item.answered) {
+      if (pending?.prompt.promptId === item.prompt.promptId) {
+        pending = null
+      }
     } else if (pending?.prompt.promptId !== item.prompt.promptId) {
       pending = choice(item.prompt)
     }

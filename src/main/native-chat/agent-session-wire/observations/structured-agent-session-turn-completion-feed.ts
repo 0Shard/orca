@@ -86,12 +86,8 @@ export class StructuredAgentSessionTurnCompletionFeed {
   }
 
   unsubscribe(id: string): void {
-    const subscriber = this.subscribers.remove(id)
-    if (!subscriber) {
-      return
-    }
     try {
-      subscriber.emit({ type: 'end' })
+      this.subscribers.remove(id)?.emit({ type: 'end' })
     } catch {
       // The transport is already gone; teardown must remain idempotent.
     }
@@ -138,11 +134,10 @@ export class StructuredAgentSessionTurnCompletionFeed {
     options?: { historical?: boolean }
   ): void {
     const session = this.deps.sessions.get(sessionId)
-    if (!session) {
-      return
+    if (session) {
+      const { epoch, sequence, state, usageLimitCut = null } = projection
+      this.observeState(sessionId, session, { epoch, sequence }, state, options, usageLimitCut)
     }
-    const { epoch, sequence, state, usageLimitCut = null } = projection
-    this.observeState(sessionId, session, { epoch, sequence }, state, options, usageLimitCut)
   }
 
   private observeState(
@@ -208,6 +203,7 @@ export class StructuredAgentSessionTurnCompletionFeed {
       return
     }
     baseline.sequence = cursor.sequence
+    const previousHead = baseline.prompts.values().next().value
     const raised = state.pendingPromptIds.filter((id) => !baseline.prompts.has(id))
     baseline.prompts = prompts
     baseline.asksOnlyQuestions = asksOnlyQuestions
@@ -234,6 +230,7 @@ export class StructuredAgentSessionTurnCompletionFeed {
       pendingPromptIds: state.pendingPromptIds,
       raised,
       prompts,
+      previousHead,
       ...(settled && !settled.held && baseline.settled
         ? { owed: { ...settled, mark: baseline.settled } }
         : {})

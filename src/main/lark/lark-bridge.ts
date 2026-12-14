@@ -13,12 +13,22 @@ import {
   openLarkGroupThread,
   type ActiveLarkTurnUi
 } from './lark-bridge-delivery'
-import { patchResolvedLarkPromptCard, postLarkPromptCard } from './lark-prompt-delivery'
+import {
+  answerLarkPrompt,
+  handleLarkPromptSeamEvent,
+  type LarkInFlightPrompt,
+  type LarkPromptBridgeDeps
+} from './lark-prompt-actions'
 import { buildStatusCard } from './lark-cards'
 import { larkConversationExternalId, parseLarkConversationExternalId } from './lark-message-text'
 import { LarkReplyDrainer, larkReplyAccount } from './lark-reply-drainer'
 import type { LarkRestClient } from './lark-rest-client'
-import type { LarkPendingPrompt, LarkRoutedMessage, LarkRouter } from './lark-router'
+import type {
+  LarkPromptAnswerResult,
+  LarkPromptClick,
+  LarkRoutedMessage,
+  LarkRouter
+} from './lark-router'
 import type { LarkStateStore } from './lark-state-store'
 import {
   activateTurnStatusCard,
@@ -54,6 +64,7 @@ export class LarkBridge {
   private readonly patchThrottleMs: number
   private readonly turns = new Map<string, ActiveLarkTurnUi[]>()
   private readonly replyInThreadDisabled = new Set<string>()
+  private readonly postingPrompts = new Map<string, LarkInFlightPrompt>()
   private readonly drainer: LarkReplyDrainer
   private unwatch: (() => void) | null = null
 
@@ -92,6 +103,7 @@ export class LarkBridge {
     this.unwatch?.()
     this.unwatch = null
     this.turns.clear()
+    this.postingPrompts.clear()
     this.drainer.stop()
   }
 
@@ -105,6 +117,11 @@ export class LarkBridge {
     for (const key of this.replyInThreadDisabled) {
       if (key.startsWith(prefix)) {
         this.replyInThreadDisabled.delete(key)
+      }
+    }
+    for (const key of this.postingPrompts.keys()) {
+      if (key.startsWith(prefix)) {
+        this.postingPrompts.delete(key)
       }
     }
     this.drainer.clearApp(appId)
@@ -207,31 +224,21 @@ export class LarkBridge {
     }
   }
 
-  async answerPrompt(
-    prompt: LarkPendingPrompt,
-    optionId: string,
-    actorOpenId: string
-  ): Promise<boolean> {
-    const seam = this.deps.seam()
-    const delivery = seam
-      ? await seam.answer(
-          this.deps.host(),
-          { source: 'lark', externalId: prompt.externalId },
-          prompt.promptId,
-          optionId
-        )
-      : null
-    if (delivery?.outcome !== 'accepted') {
-      return false
+  private promptDeps(): LarkPromptBridgeDeps {
+    return {
+      ...this.deps,
+      replyInThreadDisabled: this.replyInThreadDisabled,
+      postingPrompts: this.postingPrompts
     }
-    void patchResolvedLarkPromptCard(
-      this.deps.getClient(prompt.appId),
-      prompt,
-      optionId,
-      actorOpenId,
-      this.deps.resolveActorName
-    )
-    return true
+  }
+
+  answerPrompt(
+    click: LarkPromptClick,
+    optionId: string,
+    actorOpenId: string,
+    role: 'owner' | 'member'
+  ): Promise<LarkPromptAnswerResult> {
+    return answerLarkPrompt(this.promptDeps(), click, optionId, actorOpenId, role)
   }
 
   async cancelConversation(appId: string, externalId: string): Promise<boolean> {
@@ -260,9 +267,16 @@ export class LarkBridge {
     const { externalId } = event.conversation
     const parsed = parseLarkConversationExternalId(externalId)
     const client = parsed ? this.deps.getClient(parsed.appId) : null
+    if (!parsed || !client) {
+      return
+    }
+    if (event.kind === 'prompt') {
+      await handleLarkPromptSeamEvent(this.promptDeps(), client, parsed.appId, event)
+      return
+    }
     const queue = this.turns.get(externalId)
     const turn = queue?.[0]
-    if (!parsed || !client || !queue || !turn) {
+    if (!queue || !turn) {
       return
     }
     if (event.kind === 'activity') {
@@ -279,19 +293,6 @@ export class LarkBridge {
         stopValue: { action: 'stop', externalId }
       })
       await client.patchCardMessage(cardTurn.statusMessageId, card).catch(() => undefined)
-      return
-    }
-    if (event.kind === 'prompt' && !event.answered) {
-      const registered = await postLarkPromptCard(
-        client,
-        turn,
-        externalId,
-        event.prompt,
-        this.replyInThreadDisabled
-      )
-      if (registered) {
-        this.deps.getRouter().registerPendingPrompt(registered)
-      }
       return
     }
     if (event.kind === 'turn-ended') {

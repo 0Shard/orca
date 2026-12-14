@@ -10,6 +10,7 @@ import {
   MAX_PAIRING_ATTEMPTS_PER_CODE,
   MAX_PAIRING_ATTEMPTS_PER_SENDER
 } from './lark-pairing-codes'
+import { handleLarkAnswerCardAction } from './lark-prompt-actions'
 import type { LarkBufferedLine, LarkPendingPrompt, LarkRouterDeps } from './lark-router-types'
 import type {
   LarkCardActionEvent,
@@ -20,6 +21,8 @@ import type {
 export type {
   LarkBufferedLine,
   LarkPendingPrompt,
+  LarkPromptAnswerResult,
+  LarkPromptClick,
   LarkRoutedMessage,
   LarkRouterDeps
 } from './lark-router-types'
@@ -78,6 +81,30 @@ export class LarkRouter {
 
   registerPendingPrompt(prompt: LarkPendingPrompt): void {
     this.pendingPrompts.set(`${prompt.appId}:${prompt.openMessageId}`, prompt)
+  }
+
+  hasPendingPrompt(externalId: string, promptId: string): boolean {
+    for (const entry of this.pendingPrompts.values()) {
+      if (entry.externalId === externalId && entry.promptId === promptId) {
+        return true
+      }
+    }
+    return false
+  }
+
+  takePendingPrompts(externalId: string, promptId: string): LarkPendingPrompt[] {
+    const taken: LarkPendingPrompt[] = []
+    for (const [key, entry] of this.pendingPrompts) {
+      if (entry.externalId === externalId && entry.promptId === promptId) {
+        this.pendingPrompts.delete(key)
+        taken.push(entry)
+      }
+    }
+    return taken
+  }
+
+  deletePendingPrompt(appId: string, openMessageId: string): void {
+    this.pendingPrompts.delete(`${appId}:${openMessageId}`)
   }
 
   clearAppMemory(appId: string): void {
@@ -191,23 +218,14 @@ export class LarkRouter {
     if (action !== 'answer') {
       return toast('info', 'Action received.')
     }
-    const prompt = this.pendingPrompts.get(`${event.appId}:${event.openMessageId}`)
-    const optionId = asLarkString(event.actionValue.optionId)
-    if (!prompt || !optionId) {
-      return toast('info', 'This prompt has already been resolved.')
-    }
-    if (prompt.ownerOnly && role !== 'owner') {
-      return toast('warning', 'Only the owner can approve this.')
-    }
-    if (!role) {
-      return toast('warning', `Only authorized members can answer ${bot.name}.`)
-    }
-    const settled = await this.deps.onPromptAnswer?.(prompt, optionId, event.operatorOpenId)
-    if (settled) {
-      this.pendingPrompts.delete(`${event.appId}:${event.openMessageId}`)
-      return toast('success', 'Response sent.')
-    }
-    return toast('info', 'This prompt is no longer pending.')
+    return handleLarkAnswerCardAction({
+      event,
+      appId: app.appId,
+      botName: bot.name,
+      role,
+      pendingPrompts: this.pendingPrompts,
+      onPromptAnswer: this.deps.onPromptAnswer
+    })
   }
 
   private resolveSenderRole(

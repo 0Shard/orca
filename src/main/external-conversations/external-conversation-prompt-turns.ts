@@ -19,6 +19,8 @@ export class PromptTurns {
     string,
     { promptId: string; externalId: string; audience: ConnectorPromptAudience }
   >()
+  // Last live promptId emitted per pane, so repeat prompt news doesn't duplicate cards.
+  private readonly emitted = new Map<string, string>()
 
   constructor(
     private readonly deps: {
@@ -122,8 +124,23 @@ export class PromptTurns {
     return audience
   }
 
+  /** The live prompt to emit for this news edge, deduplicated by promptId per pane. */
+  nextPromptToEmit(linked: LinkedConversation): ConnectorPrompt | null {
+    const prompt = this.shownPrompt(linked, true)
+    if (!prompt || this.emitted.get(linked.link.paneKey) === prompt.promptId) {
+      return null
+    }
+    this.emitted.set(linked.link.paneKey, prompt.promptId)
+    return prompt
+  }
+
+  forgetEmitted(paneKey: string): void {
+    this.emitted.delete(paneKey)
+  }
+
   clear(): void {
     this.adopted.clear()
     this.audiences.clear()
+    this.emitted.clear()
   }
 }

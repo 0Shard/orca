@@ -722,4 +722,125 @@ describe('TelegramBridge', () => {
     ).toBe(true)
     bridge.stopWatching()
   })
+
+  it('posts a queued second prompt once and deduplicates repeated prompt events by promptId', async () => {
+    const { fake, stateStore, client, bot } = await createHarness()
+    let watchListener: ((e: ConversationEvent | ConversationSnapshot) => void) | null = null
+    const seamStub: Pick<ExternalConversationSeam, 'watch' | 'answer'> = {
+      watch: (_h, cb) => {
+        watchListener = cb
+        return () => {
+          watchListener = null
+        }
+      },
+      answer: async () => ({ outcome: 'accepted' as const })
+    }
+    const bridge = new TelegramBridge({
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: narrow seam double exercising watch+answer only
+      seam: () => seamStub as ExternalConversationSeam,
+      host: makeDummyHost,
+      stateStore,
+      getClient: (id) => (id === '100001001' ? client : null),
+      listConnectedBotIds: () => ['100001001'],
+      getBotForTelegramId: () => bot,
+      now: () => FIXED_NOW_MS
+    })
+    bridge.startWatching()
+
+    const externalId = 'telegram:100001001:500001:dm'
+    const first = {
+      kind: 'approval' as const,
+      promptId: 'prompt-q1',
+      tool: 'Bash',
+      summary: 'First queued command',
+      raisedBy: 'conversation' as const,
+      options: [{ id: 'allow', label: 'Allow' }]
+    }
+    const second = {
+      kind: 'approval' as const,
+      promptId: 'prompt-q2',
+      tool: 'Edit',
+      summary: 'Second queued edit',
+      raisedBy: 'conversation' as const,
+      options: [{ id: 'allow', label: 'Allow' }]
+    }
+
+    // Duplicate delivery of first prompt posts once.
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: first
+    })
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: first
+    })
+    await vi.waitFor(() =>
+      expect(
+        fake.recordedCalls.filter(
+          (c) =>
+            c.method === 'sendMessage' && String(c.body.text ?? '').includes('First queued command')
+        )
+      ).toHaveLength(1)
+    )
+
+    // First resolves in Orca and second is emitted (even twice) -> first retired, second posted once.
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: first,
+      answered: true,
+      answeredWith: 'Allow'
+    })
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: second
+    })
+    watchListener!({
+      kind: 'prompt',
+      conversation: { source: 'telegram', externalId },
+      worktreeId: 'ws-scout',
+      paneKey: 'pane-1',
+      prompt: second
+    })
+    await vi.waitFor(() =>
+      expect(
+        fake.recordedCalls.filter(
+          (c) =>
+            c.method === 'sendMessage' && String(c.body.text ?? '').includes('Second queued edit')
+        )
+      ).toHaveLength(1)
+    )
+    await vi.waitFor(() =>
+      expect(
+        fake.recordedCalls.some(
+          (c) =>
+            c.method === 'editMessageText' && String(c.body.text ?? '').includes('✓ Allow in Orca')
+        )
+      ).toBe(true)
+    )
+    expect(
+      fake.recordedCalls.filter(
+        (c) =>
+          c.method === 'sendMessage' && String(c.body.text ?? '').includes('First queued command')
+      )
+    ).toHaveLength(1)
+    expect(
+      fake.recordedCalls.filter(
+        (c) =>
+          c.method === 'sendMessage' && String(c.body.text ?? '').includes('Second queued edit')
+      )
+    ).toHaveLength(1)
+    bridge.stopWatching()
+  })
 })

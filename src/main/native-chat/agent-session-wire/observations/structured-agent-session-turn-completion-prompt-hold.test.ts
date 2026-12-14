@@ -245,3 +245,43 @@ it('cancels active holds and blocks new holds once prompt holds stop for shutdow
   vi.runOnlyPendingTimers()
   expect(desktop).toEqual([])
 })
+
+it('emits a queued second prompt once after the first resolves without duplicating on non-head changes', () => {
+  const { listen, observe } = createHarness()
+  const desktop = listen(true)
+
+  observe([])
+  observe(['p1', 'p2'])
+  vi.runOnlyPendingTimers()
+  expect(desktop.map((e) => (e.type === 'prompt' ? e.prompt.promptId : e.type))).toEqual(['p1'])
+
+  // Resolving p1 immediately promotes p2 (its hold already elapsed alongside p1).
+  observe(['p2'])
+  expect(desktop.map((e) => (e.type === 'prompt' ? e.prompt.promptId : e.type))).toEqual([
+    'p1',
+    'p2'
+  ])
+
+  // A third prompt queued behind p2 stays silent while p2 remains head, and removing it does not re-emit p2.
+  observe(['p2', 'p3'])
+  vi.runOnlyPendingTimers()
+  observe(['p2'])
+  expect(desktop.map((e) => (e.type === 'prompt' ? e.prompt.promptId : e.type))).toEqual([
+    'p1',
+    'p2'
+  ])
+
+  // If p2 resolves while a newly raised p4 is still inside its hold, p4 waits out its hold and emits once.
+  observe(['p2', 'p4'])
+  observe(['p4'])
+  expect(desktop.map((e) => (e.type === 'prompt' ? e.prompt.promptId : e.type))).toEqual([
+    'p1',
+    'p2'
+  ])
+  vi.runOnlyPendingTimers()
+  expect(desktop.map((e) => (e.type === 'prompt' ? e.prompt.promptId : e.type))).toEqual([
+    'p1',
+    'p2',
+    'p4'
+  ])
+})

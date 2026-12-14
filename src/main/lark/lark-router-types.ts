@@ -30,6 +30,20 @@ export type LarkPendingPrompt = {
   options?: readonly { id: string; label: string }[]
 }
 
+export type LarkPromptClick = {
+  appId: string
+  externalId: string
+  promptId: string
+  openMessageId: string
+  mapped?: LarkPendingPrompt
+}
+
+export type LarkPromptAnswerResult =
+  | { status: 'answered' }
+  | { status: 'owner_only' }
+  | { status: 'stale'; repostedKind?: 'approval' | 'question' }
+  | { status: 'unavailable' }
+
 export type LarkRouterDeps = {
   stateStore: LarkStateStore
   getApp: (appId: string) => LarkAppCredential | null
@@ -43,10 +57,11 @@ export type LarkRouterDeps = {
   ) => Promise<void>
   onOwnerPaired?: (app: LarkAppCredential, ownerOpenId: string, chatId: string) => Promise<void>
   onPromptAnswer?: (
-    prompt: LarkPendingPrompt,
+    click: LarkPromptClick,
     optionId: string,
-    actorOpenId: string
-  ) => Promise<boolean>
+    actorOpenId: string,
+    role: 'owner' | 'member'
+  ) => Promise<LarkPromptAnswerResult>
   onStopRequested?: (appId: string, externalId: string) => Promise<boolean>
   now?: () => number
 }

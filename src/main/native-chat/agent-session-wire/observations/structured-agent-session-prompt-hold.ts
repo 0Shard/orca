@@ -83,6 +83,7 @@ export class SessionPromptHolds {
     pendingPromptIds: readonly string[]
     raised: readonly string[]
     prompts: ReadonlySet<string>
+    previousHead?: string
     owed?: {
       mark: PromptHoldRequestMark
       completion: AgentSessionTurnCompletion
@@ -93,6 +94,31 @@ export class SessionPromptHolds {
       return
     }
     this.prune(input.prompts)
+    const prompt = {
+      scope: input.scope,
+      sessionId: input.sessionId,
+      journalCursor: input.cursor,
+      raisedAt: input.raisedAt
+    }
+    const nextHead = input.pendingPromptIds[0]
+    const promoted =
+      input.previousHead !== undefined &&
+      !input.prompts.has(input.previousHead) &&
+      nextHead !== undefined &&
+      !input.raised.includes(nextHead)
+        ? nextHead
+        : undefined
+    if (promoted !== undefined && !this.isHeld(promoted)) {
+      this.owed = null
+      this.callbacks.broadcastPromptAware({
+        type: 'prompt',
+        prompt: {
+          ...prompt,
+          promptId: promoted,
+          ...onlyQuestions(this.callbacks.readAsksOnlyQuestions())
+        }
+      })
+    }
     const allHeld =
       input.pendingPromptIds.length > 0 &&
       input.pendingPromptIds.every((id) => input.raised.includes(id) || this.isHeld(id))
@@ -105,12 +131,6 @@ export class SessionPromptHolds {
       }
       return
     }
-    const prompt = {
-      scope: input.scope,
-      sessionId: input.sessionId,
-      journalCursor: input.cursor,
-      raisedAt: input.raisedAt
-    }
     // Only a prompt still pending after the hold alerts; one withdrawn or answered by then stays quiet.
     const hold: HeldPrompt = {
       ids: new Set(input.raised),
@@ -120,7 +140,8 @@ export class SessionPromptHolds {
         }
         this.holds.delete(hold)
         const prompts = this.callbacks.readPrompts()
-        const promptId = [...hold.ids].find((id) => prompts.has(id))
+        const head = prompts.values().next().value
+        const promptId = head !== undefined && hold.ids.has(head) ? head : undefined
         if (promptId !== undefined) {
           this.owed = null
           this.callbacks.broadcastPromptAware({
@@ -131,7 +152,7 @@ export class SessionPromptHolds {
               ...onlyQuestions(this.callbacks.readAsksOnlyQuestions())
             }
           })
-        } else if (this.holds.size === 0) {
+        } else if (this.holds.size === 0 && ![...hold.ids].some((id) => prompts.has(id))) {
           this.deliverOwed()
         }
       }, PROMPT_ATTENTION_HOLD_MS)

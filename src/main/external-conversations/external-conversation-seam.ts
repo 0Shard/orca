@@ -1,6 +1,7 @@
 import type {
   ConnectorAsker,
-  ConnectorAnswer
+  ConnectorAnswer,
+  ConnectorPrompt
 } from '../../shared/connectors/connector-cloud-contract'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { nameLinkedPlace } from './external-conversation-place'
@@ -11,7 +12,7 @@ import {
   watchChatNews
 } from './external-conversation-chat'
 import { answerConversation } from './external-conversation-answer'
-import { chatPromptFacts } from './external-conversation-chat-prompts'
+import { chatPromptFacts, pendingConversationPrompt } from './external-conversation-chat-prompts'
 import { botChatFor } from './external-conversation-bots'
 import {
   ChatDeliveries,
@@ -93,6 +94,11 @@ export class ExternalConversationSeam {
   resetAccount(): void {
     this.events?.reset()
     this.chatDeliveries.clear()
+  }
+
+  /** The prompt this conversation is currently waiting on, if any. */
+  pendingPrompt(host: ExternalConversationHost, key: ConversationKey): ConnectorPrompt | null {
+    return pendingConversationPrompt(this.deps.store, host, key)
   }
 
   answer(

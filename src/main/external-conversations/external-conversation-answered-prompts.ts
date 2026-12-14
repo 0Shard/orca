@@ -66,7 +66,11 @@ export class AnsweredPrompts {
         }
       }
     } else if (event.kind === 'prompt' && !event.answered) {
+      const previous = this.shown.get(event.paneKey)
       this.shown.set(event.paneKey, event)
+      if (previous && previous.prompt.promptId !== event.prompt.promptId) {
+        this.emitAnswered(previous)
+      }
     }
   }
 
@@ -89,23 +93,27 @@ export class AnsweredPrompts {
     const shown = this.shown.get(paneKey)
     if (shown && this.deps.working(paneKey)) {
       this.shown.delete(paneKey)
-      const generation = this.generation
-      const emit = (item: AgentJournalRenderItem | null) => {
-        if (generation !== this.generation) {
-          return
-        }
-        const label = answeredWith(item)
-        this.deps.emit({ ...shown, answered: true, ...(label ? { answeredWith: label } : {}) })
+      this.emitAnswered(shown)
+    }
+  }
+
+  private emitAnswered(shown: ShownPrompt): void {
+    const generation = this.generation
+    const emit = (item: AgentJournalRenderItem | null) => {
+      if (generation !== this.generation) {
+        return
       }
-      if (shown.prompt.open && this.deps.resolvedPrompt) {
-        void Promise.resolve(
-          this.deps.resolvedPrompt(shown.prompt.open.sessionId, shown.prompt.promptId)
-        )
-          .catch(() => null)
-          .then(emit)
-      } else {
-        emit(null)
-      }
+      const label = answeredWith(item)
+      this.deps.emit({ ...shown, answered: true, ...(label ? { answeredWith: label } : {}) })
+    }
+    if (shown.prompt.open && this.deps.resolvedPrompt) {
+      void Promise.resolve(
+        this.deps.resolvedPrompt(shown.prompt.open.sessionId, shown.prompt.promptId)
+      )
+        .catch(() => null)
+        .then(emit)
+    } else {
+      emit(null)
     }
   }
 

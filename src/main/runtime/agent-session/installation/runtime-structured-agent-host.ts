@@ -163,7 +163,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
     const accountSources = withSavedAccounts(
       sources,
       settings,
-      this.requireStore().onSettingsChanged
+      (listener) => this.requireStore().onSettingsChanged?.(listener) ?? (() => {})
     )
     const stateKey = (p: AutomaticAccountSwitchProvider, now: number, extra = '') =>
       activeCooldownStateKey(

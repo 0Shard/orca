@@ -146,6 +146,8 @@ export type CodexStructuredSessionAdapterDeps = {
   demandModelCatalog?: (sessionId: string, legacy?: boolean) => Promise<unknown>
   /** The host's Suggested prompts setting; off means no `thread/sample` requests. */
   promptSuggestions?: () => boolean
+  /** Current host managed account id, so same-home account switches retire idle children. */
+  resolveLaunchAccountKey?: () => string | null
 }
 
 export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'> & {

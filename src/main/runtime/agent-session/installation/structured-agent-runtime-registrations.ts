@@ -9,7 +9,6 @@ import { claudeNamingInvocation } from '../../../claude/conversation-naming/clau
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
 import { CodexStructuredSessionAdapter } from '../../../codex/structured/session-lifecycle/codex-structured-session-adapter'
 import { createCodexAtRestSkillCatalog } from '../../../codex/structured/catalog/codex-at-rest-skills-probe'
-import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../shared/agent-accounts/host-system-default-usage'
 import { hostSelectionId } from '../../../providers/accounts/host-account-mutation-queue'
 import { CODEX_STRUCTURED_AGENT } from '../../../codex/structured/launch/codex-structured-agent-definition'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
@@ -69,9 +68,14 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     refreshEnvironmentAfterMiss: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {})
   }
+  const codexAccountId = () => {
+    const settings = deps.resolveAgentCommandSettings?.()
+    return settings ? (hostSelectionId('codex', settings) ?? undefined) : undefined
+  }
   return new CodexStructuredSessionAdapter({
     providerInvocation,
     resolveAccountKind: deps.resolveCodexAccountKind,
+    resolveLaunchAccountKey: () => codexAccountId() ?? null,
     atRestCommands: createCodexAtRestSkillCatalog({
       ...providerInvocation,
       ...(deps.prepareCodexCatalogProbeHome
@@ -89,12 +93,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
           ...(deps.prepareLaunchAccountHome
             ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
             : {}),
-          resolveAccountId: () => {
-            const settings = deps.resolveAgentCommandSettings?.()
-            return settings
-              ? (hostSelectionId('codex', settings) ?? HOST_SYSTEM_DEFAULT_USAGE_IDS.codex)
-              : undefined
-          },
+          resolveAccountId: codexAccountId,
           ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
           ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {})
         })

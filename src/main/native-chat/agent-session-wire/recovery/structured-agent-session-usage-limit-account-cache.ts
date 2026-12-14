@@ -3,8 +3,11 @@ import {
   agentSessionAccountHomePath,
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { switchFreeIdentity } from './structured-agent-session-usage-limit-chain'
-import type { SwitchReset } from './structured-agent-session-usage-limit-chain'
+import {
+  switchFreeIdentity,
+  type HostUsageLimitCut,
+  type SwitchReset
+} from './structured-agent-session-usage-limit-chain'
 import { withMovedCutReset } from './structured-agent-session-usage-limit-account-schedule'
 import type {
   UsageLimitAccountLabel,
@@ -14,14 +17,14 @@ import {
   sameAccountHome,
   type UsageLimitRelaunchedCuts
 } from './structured-agent-session-usage-limit-relaunch'
-import type { UsageLimitSavedAccountMove } from './structured-agent-session-usage-limit-saved-accounts'
-
+import type {
+  UsageLimitSavedAccountMove,
+  UsageLimitSavedAccountResets
+} from './structured-agent-session-usage-limit-saved-accounts'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import { isSignedOutReSignInMove } from '../../../providers/accounts/automatic-switch-onward'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
-import type { HostUsageLimitCut } from './structured-agent-session-usage-limit-chain'
-import type { UsageLimitSavedAccountResets } from './structured-agent-session-usage-limit-saved-accounts'
 
 export type UsageLimitAccountMove = {
   cut: string

@@ -20,7 +20,6 @@ import {
   structuredAgentHostAlternativeReady
 } from '../../../agent-session/launch/structured-agent-launch-support'
 import { isPathInsideOrEqual } from '../../../../../shared/file-access/cross-platform-path'
-import { isActiveVersionManagerShimCandidate } from '../../../../../shared/shell/command-resolution/version-manager-shims'
 import { defineMethod, defineStreamingMethod } from '../../core'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -128,6 +127,8 @@ function acpInstallation(
         dataDirectory
       })
       if (command !== spec.command && !isPathInsideOrEqual(releases, command)) {
+        const { isActiveVersionManagerShimCandidate } =
+          await import('../../../../../shared/shell/command-resolution/version-manager-shims.js')
         if (await isActiveVersionManagerShimCandidate(command, { env })) {
           return true
         }

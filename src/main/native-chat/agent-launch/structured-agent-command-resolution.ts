@@ -23,7 +23,6 @@ import {
   withoutWindowsDriveMountDirs
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { managedAgentCommandFor } from '../../managed-agent-cli/managed-agent-cli-registry'
-import { clearVersionManagerShimCache } from '../../../shared/shell/command-resolution/version-manager-shims'
 import { checkActiveAgentCommand, validateActiveLaunchProgram } from './structured-agent-shim-guard'
 
 export type StructuredAgentResolutionOperation = {
@@ -317,7 +316,9 @@ export async function resolveAgainAfterRefreshOnMissingProgram<
   }
   assertStructuredAgentResolutionCurrent(operation)
   await waitForPromiseWithSignal(refreshAfterMiss(askedAt), signal)
-  clearVersionManagerShimCache()
+  ;(
+    await import('../../../shared/shell/command-resolution/version-manager-shims.js')
+  ).clearVersionManagerShimCache()
   assertStructuredAgentResolutionCurrent(operation)
   return attempt()
 }

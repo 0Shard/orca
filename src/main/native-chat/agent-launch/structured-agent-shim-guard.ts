@@ -2,7 +2,6 @@ import { isAbsolute } from 'node:path'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { managedAgentCommandFor } from '../../managed-agent-cli/managed-agent-cli-registry'
-import { isActiveVersionManagerShimCandidate } from '../../../shared/shell/command-resolution/version-manager-shims'
 import { AgentSessionPreSpawnError } from '../agent-session-wire/providers/structured-agent-session-adapter-errors'
 
 export async function checkActiveAgentCommand(
@@ -17,6 +16,8 @@ export async function checkActiveAgentCommand(
   const resolvedCwd = cwd
     ? await waitForPromiseWithSignal(Promise.resolve(cwd()), signal)
     : undefined
+  const { isActiveVersionManagerShimCandidate } =
+    await import('../../../shared/shell/command-resolution/version-manager-shims.js')
   return isActiveVersionManagerShimCandidate(command, { env, cwd: resolvedCwd, signal })
 }
 

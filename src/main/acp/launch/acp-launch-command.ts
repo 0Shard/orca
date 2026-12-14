@@ -2,7 +2,6 @@
 
 import { delimiter, isAbsolute } from 'node:path'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
-import { isActiveVersionManagerShimCandidate } from '../../../shared/shell/command-resolution/version-manager-shims'
 import { homedir } from 'node:os'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
@@ -215,6 +214,8 @@ export async function findHostProgram(
   if (guestMounts.length === 0 && isWslGuest && WINDOWS_DRIVE_MOUNT.test(resolved)) {
     return null
   }
+  const { isActiveVersionManagerShimCandidate } =
+    await import('../../../shared/shell/command-resolution/version-manager-shims.js')
   return (await isActiveVersionManagerShimCandidate(resolved, {
     env,
     cwd: homePath ?? homedir()

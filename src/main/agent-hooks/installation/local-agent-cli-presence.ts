@@ -16,7 +16,6 @@ import {
 import { mapWithConcurrency } from '../../../shared/concurrency/map-with-concurrency'
 import { normalizePathEntry } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { isRunnableCommandAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
-import { isActiveVersionManagerShimCandidate } from '../../../shared/shell/command-resolution/version-manager-shims'
 import {
   hydrateShellPath,
   mergePathSegments
@@ -209,8 +208,10 @@ export async function detectLocalManagedAgentCliPresence<K extends string = Agen
     [resolvePathEnvKey(process.env, platform)]: searchPath,
     ...(options.pathExt ? { PATHEXT: options.pathExt } : {})
   }
-  const validateCandidate = (candidatePath: string): Promise<boolean> =>
-    isActiveVersionManagerShimCandidate(candidatePath, {
+  const validateCandidate = async (candidatePath: string): Promise<boolean> =>
+    (
+      await import('../../../shared/shell/command-resolution/version-manager-shims.js')
+    ).isActiveVersionManagerShimCandidate(candidatePath, {
       platform,
       env: shimEnv,
       homePath: homeDir,

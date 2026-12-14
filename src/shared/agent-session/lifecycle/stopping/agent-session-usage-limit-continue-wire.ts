@@ -16,5 +16,8 @@ export type AgentSessionUsageLimitContinue = {
   /** The sign-in method `limitedAccount` names, so a client can say it in its own language; absent
    *  from older hosts and when the account has a name of its own. */
   limitedAccountMethod?: AntigravityChatAuthConfig['method']
+  /** True when the chat can continue on another usable account while auto-continue is off or
+   *  cancelled, so clients clear the limit card. Absent from older hosts. */
+  moved?: true
   state: 'scheduled' | 'cancelled' | 'failed' | 'off'
 }

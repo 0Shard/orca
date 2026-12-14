@@ -5,7 +5,8 @@ import type { UsageLimitAccountVerdict } from './structured-agent-session-usage-
 export function publishedUsageLimitContinue(
   cut: { turnItemId: string; resetsAt: number },
   hold: UsageLimitAccountVerdict,
-  state: AgentSessionUsageLimitContinue['state']
+  state: AgentSessionUsageLimitContinue['state'],
+  moved?: boolean
 ): AgentSessionUsageLimitContinue {
   return {
     turnItemId: cut.turnItemId,
@@ -14,6 +15,7 @@ export function publishedUsageLimitContinue(
     ...(!hold.unknownReset && hold.resetsAt !== cut.resetsAt ? { continueAt: hold.resetsAt } : {}),
     ...(hold.limitedAccount !== undefined ? { limitedAccount: hold.limitedAccount } : {}),
     ...(hold.limitedAccountMethod ? { limitedAccountMethod: hold.limitedAccountMethod } : {}),
+    ...(moved ? { moved: true } : {}),
     state
   }
 }

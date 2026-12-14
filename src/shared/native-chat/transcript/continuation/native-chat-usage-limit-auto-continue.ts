@@ -69,6 +69,14 @@ export function usageLimitLimitedAccountMethodForCut(
   return publishedForCut(published, cut)?.limitedAccountMethod
 }
 
+/** True when the host cleared the limit card because the chat can continue on another usable account. */
+export function usageLimitMovedForCut(
+  published: PublishedUsageLimitContinue,
+  cut: CutKey
+): boolean {
+  return publishedForCut(published, cut)?.moved === true
+}
+
 /** Null hides the line. "Off" only points at this machine's own setting, so other hosts hide it. */
 export function nativeChatUsageLimitAutoContinueKind(
   state: NativeChatUsageLimitContinueState | undefined,

@@ -24,6 +24,7 @@ import {
 import {
   accountSwitchReset,
   accountSwitchRoom,
+  isMovedFreeForCut,
   noteAccountMove,
   resolveAttributedMove,
   type UsageLimitAccountMove
@@ -62,8 +63,7 @@ export class UsageLimitAccountHolds {
   ) {}
 
   beginPass(now = Date.now()): void {
-    this.launchHomes = new Map()
-    this.readings = new Map()
+    ;[this.launchHomes, this.readings] = [new Map(), new Map()]
     this.savedAccounts.pruneExpired(now)
     this.relaunched.beginPass(now)
   }
@@ -293,30 +293,30 @@ export class UsageLimitAccountHolds {
   ): cut is NativeChatUsageLimitCut & { resetsAt: number; turnEndedAt: number } =>
     isAccountHoldSchedulable(cut, now, (limited) => this.verdict(id, limited, now))
 
+  isMovedFree = (id: string, cut: { turnItemId: string; resetsAt?: number } & SwitchReset) =>
+    isMovedFreeForCut(
+      this.movedSince.get(id),
+      this.usableMoves.get(id),
+      this.isMoved?.(id, cut.resetFromSwitch ? { turnItemId: cut.turnItemId } : cut) === true,
+      switchFreeIdentity(cut)
+    )
+
   ready(
     id: string,
     cut: { turnItemId: string; resetsAt: number; turnEndedAt?: number } & SwitchReset,
     now: number,
     notBefore = 0
   ): boolean {
-    const cutId = switchFreeIdentity(cut)
-    const usable = this.usableMoves.get(id)
-    if (usable?.cut === cutId && usable.label === null) {
-      return false
-    }
-    const moved = this.movedSince.get(id)
-    const movedFree =
-      (this.isMoved?.(id, cut.resetFromSwitch ? { turnItemId: cut.turnItemId } : cut) === true ||
-        (usable?.cut === cutId && usable.label !== null)) &&
-      moved?.cut === cutId &&
-      moved.limitedUntil === undefined
-    return isAccountHoldReady({
-      hold: this.verdict(id, cut, now),
-      record: this.holds.get(id),
-      scope: this.scopes.get(id),
-      now,
-      notBefore,
-      movedFree
-    })
+    const moved = this.usableMoves.get(id)
+    return moved?.cut === switchFreeIdentity(cut) && moved.label === null
+      ? false
+      : isAccountHoldReady({
+          hold: this.verdict(id, cut, now),
+          record: this.holds.get(id),
+          scope: this.scopes.get(id),
+          now,
+          notBefore,
+          movedFree: this.isMovedFree(id, cut)
+        })
   }
 }

@@ -180,6 +180,19 @@ export function noteAccountMove(
   }
 }
 
+export function isMovedFreeForCut(
+  moved: UsageLimitAccountMove | undefined,
+  usable: { cut: string; label: string | null } | undefined,
+  automaticMoved: boolean,
+  cutId: string
+): boolean {
+  return (
+    moved?.cut === cutId &&
+    moved.limitedUntil === undefined &&
+    (automaticMoved || (usable?.cut === cutId && usable.label !== null))
+  )
+}
+
 export function accountSwitchReset<T extends NativeChatUsageLimitCut>(
   id: string,
   cut: T,

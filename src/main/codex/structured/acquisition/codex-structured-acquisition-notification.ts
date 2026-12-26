@@ -1,3 +1,4 @@
+import type { CodexRealtimeVoice } from '../realtime/codex-realtime-voice'
 import { snapshotCodexViewedImage } from '../items/codex-viewed-image-snapshot'
 import { readRecord } from '../../app-server/codex-item-field-readers'
 import type { CodexAppServerConnectionHandlers } from '../../app-server/codex-app-server-connection-types'
@@ -17,6 +18,7 @@ export function codexAcquisitionNotificationHandler(input: {
   sessionId: string
   dispatchEchoes: CodexDispatchEchoes
   primaryThreadId: () => string | null
+  voice?: CodexRealtimeVoice | undefined
   notificationRetries: CodexStructuredNotificationRetry
   deliver: (
     acquisition: CodexAcquisitionWindow,
@@ -30,6 +32,9 @@ export function codexAcquisitionNotificationHandler(input: {
     const relay = input.acquisition.connection?.relay
     const directRelayReplay = isCodexRelayReplay(relay)
     const replayedAtReceipt = directRelayReplay || relay?.replaying?.() === true
+    if (!replayedAtReceipt && method.startsWith('thread/realtime/')) {
+      input.voice?.observe(input.sessionId, input.acquisition.connection, method, params)
+    }
     const observedAt = CODEX_RECEIPT_TIMED_METHODS.has(method) ? input.now() : undefined
     const itemBoundary = method === 'item/started' || method === 'item/completed'
     let dispatchSequenceAtReceipt: number | undefined

@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
-import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
+import * as voice from './voice/NativeChatCodexVoiceProvider'
 import { NativeChatStructuredDockFooter } from './pane/dock/NativeChatStructuredDockFooter'
 import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
 import { useNativeChatHandOff } from './pane/actions/use-native-chat-hand-off'
@@ -26,10 +26,7 @@ import {
 import { NativeChatMarkdownImageOwnerContext } from './media/images/native-chat-markdown-image-owner'
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useBotChatOwner } from '../bots/chats/use-bot-chat-identity'
-import {
-  NativeChatSlackMirrorContext,
-  useNativeChatSlackMirror
-} from './slack-mirror/native-chat-slack-mirror'
+import * as mirror from './slack-mirror/native-chat-slack-mirror'
 import { useStructuredNativeChatPaneCommands } from './pane/actions/use-structured-native-chat-pane-commands'
 import { useNativeChatSurface } from './use-native-chat-surface'
 import { NativeChatHostFindContext } from './viewport/find/native-chat-host-find'
@@ -76,7 +73,7 @@ import {
 
 export function NativeChatStructuredSession(props: Omit<NativeChatStructuredViewProps, 'mode'>) {
   const { ownerWorktreeId, turnBot, bot: chatBot } = useBotChatOwner(props)
-  const slackMirror = useNativeChatSlackMirror(chatBot, props.sessionId, props.isVisible)
+  const slackMirror = mirror.useNativeChatSlackMirror(chatBot, props.sessionId, props.isVisible)
   const imageOwner = useContext(NativeChatMarkdownImageOwnerContext)
   const fileLinkContext = imageOwner?.fileLinkContext ?? null
   const imageRuntimeContext = imageOwner?.runtimeContext ?? null
@@ -258,7 +255,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   }
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
-      <NativeChatSlackMirrorContext.Provider value={slackMirror}>
+      <mirror.NativeChatSlackMirrorContext.Provider value={slackMirror}>
         <NativeChatSurface surface={surface} working={controller.isWorking} className="relative">
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(
@@ -338,8 +335,9 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 </NativeChatContextClearFade>
               </NativeChatWorkerChipHost>
             </NativeChatDockTranscript>
-            <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
+            <voice.DockProviders {...usageProviderProps} voiceEnabled={!hostHeld && !staged}>
               {subagents.dock}
+              <voice.NativeChatCodexVoiceStripSlot promptKind={prompt?.body.kind} />
               <NativeChatPairedServerAskStack {...pairedAsks} />
               {composerShown ? null : <NativeChatPromptSlotNotices notices={notices} />}
               {subagents.promptSlot(
@@ -397,12 +395,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 notices={notices}
                 messages={session.messages}
               />
-            </NativeChatUsageLimitActionsProvider>
+            </voice.DockProviders>
           </NativeChatSubagentSheetLayer>
           {handOff.dialog}
           <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />
         </NativeChatSurface>
-      </NativeChatSlackMirrorContext.Provider>
+      </mirror.NativeChatSlackMirrorContext.Provider>
     </NativeChatAntigravityAuthProvider>
   )
 }

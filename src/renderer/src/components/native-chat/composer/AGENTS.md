@@ -5,6 +5,7 @@ below it, must consider every component around it:
 
 - find bar (overlay, top right of the transcript)
 - Jump to latest
+- Codex voice controls, while a call is active or showing a failure
 - worker island: folded pill and open list
 - question card (replaces the composer; the goal banner and MCP tray hide while it shows)
 - composer tray stack (`tray/NativeChatComposerTrayStack.tsx`): Tasks (portaled from the transcript), goal banner, MCP tray, and queued messages, tucked behind the composer when joined or standalone when detached

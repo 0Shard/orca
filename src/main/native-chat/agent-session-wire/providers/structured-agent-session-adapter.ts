@@ -1,3 +1,4 @@
+import type { AgentSessionVoiceRequest } from '#shared/agent-session/agent-session-voice-conversation'
 import type { McpAppToolResult } from '../../../../shared/native-chat/mcp-apps/native-chat-mcp-app'
 import type { StructuredMessageSteeringInputs } from '../../../../shared/agent-session/options/codex-message-compiler'
 import type * as McpOpt from '../../../../shared/agent-session/options/protocol/agent-session-mcp'
@@ -172,6 +173,7 @@ export type StructuredAgentSessionMcpApps = {
 }
 
 export type StructuredAgentSessionAdapter = AdapterControls & {
+  startVoiceConversation?(input: AgentSessionVoiceRequest): { stop: () => void }
   readAccountUsage?(record: AgentSessionRecord, signal: AbortSignal): Promise<CodexAccountUsageRead>
   /** The `/mcp` panel's read or action on the chat's MCP servers; never enters the mutation queue. */
   manageMcp?(

@@ -23289,6 +23289,41 @@
       "useKnownId": "Use known user ID \"{{value0}}\""
     },
     "native-chat": {
+      "voice": {
+        "end": "End Voice mode",
+        "start": "Start Voice mode",
+        "dictationActive": "Finish dictation to start Voice mode",
+        "startHint": "Talk to Codex. Audio goes to OpenAI and transcripts stay in this chat.",
+        "failure": {
+          "playbackFailed": "Could not play Codex audio. Check your output device and try again.",
+          "microphoneDenied": "Microphone access was denied. Allow it in system settings and try again.",
+          "microphoneUnavailable": "No microphone could be opened.",
+          "microphoneLost": "The microphone stopped, so Voice mode ended.",
+          "connectTimeout": "Voice mode could not connect in time.",
+          "busy": "The previous Voice mode session is still closing. Try again in a moment.",
+          "notRunning": "Codex is not running in this chat. Send a message, then start Voice mode again.",
+          "unsupported": "This chat cannot start Codex Voice mode.",
+          "answerTimeout": "Codex did not start Voice mode in time.",
+          "providerExited": "Codex stopped, so Voice mode ended.",
+          "connectionLost": "The voice connection was lost.",
+          "providerError": "Codex Voice mode failed."
+        },
+        "connecting": "Starting Voice mode…",
+        "muted": "Microphone muted",
+        "speaking": "Speaking",
+        "listening": "Listening",
+        "dismiss": "Dismiss",
+        "unmute": "Unmute microphone",
+        "mute": "Mute microphone",
+        "awaitingApproval": "Waiting for your approval in the chat",
+        "awaitingAnswer": "Waiting for your answer in the chat",
+        "you": "You",
+        "voice": "Voice",
+        "disclosure": "Audio goes to OpenAI. Tasks and approvals stay in this chat.",
+        "endShort": "End",
+        "transcriptYou": "You, by voice",
+        "transcriptVoice": "Codex voice"
+      },
       "install": {
         "checking": "Checking whether {{agent}} is ready on this host…",
         "cliInstall": "Install",

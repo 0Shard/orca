@@ -1,3 +1,8 @@
+import {
+  NativeChatCodexVoiceContext,
+  type NativeChatCodexVoice
+} from '../voice/use-native-chat-codex-voice'
+import { NativeChatCodexVoiceStripSlot } from '../voice/NativeChatCodexVoiceProvider'
 import { useRef } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
@@ -21,7 +26,23 @@ import {
 
 // Dev-only: everything drawn around the message box, every neighbour on, in main's order.
 // Read composer/AGENTS.md before changing the composer or anything above or below it.
+const voiceCall: NativeChatCodexVoice = {
+  dictating: false,
+  call: {
+    phase: 'live',
+    speaking: 'assistant',
+    captions: [{ id: 'one', role: 'assistant', text: 'I found the config file.' }],
+    muted: false,
+    failure: null
+  },
+  start: () => {},
+  stop: () => {},
+  dismiss: () => {},
+  setMuted: () => {}
+}
+
 type Scene = {
+  voice?: boolean
   /** The worker island's list open instead of its folded pill. */
   open?: boolean
   /** A question card stands in for the composer, as a chat's does. */
@@ -152,6 +173,7 @@ async function showJumpToLatest(frame: HTMLElement): Promise<void> {
 function scene(
   width: number,
   {
+    voice = false,
     open = false,
     question = false,
     bare = false,
@@ -195,7 +217,16 @@ function scene(
                   hosted: true,
                   dockTranscript: true,
                   promptReplacesComposer: true,
-                  composer: <RealComposer />,
+                  voice: voice ? (
+                    <NativeChatCodexVoiceContext value={voiceCall}>
+                      <NativeChatCodexVoiceStripSlot />
+                    </NativeChatCodexVoiceContext>
+                  ) : undefined,
+                  composer: (
+                    <NativeChatCodexVoiceContext value={voice ? voiceCall : null}>
+                      <RealComposer />
+                    </NativeChatCodexVoiceContext>
+                  ),
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }
               )}
@@ -271,3 +302,7 @@ export const trayFourRows720 = scene(720, {
   stopped: false,
   trayRows: { tasks: true, goal: true, mcp: true, queue: true }
 })
+
+export const voice320 = scene(320, { voice: true, usage: back, stopped: false })
+export const voice390 = scene(390, { voice: true, usage: back, stopped: false })
+export const voice720 = scene(720, { voice: true, usage: back, stopped: false })

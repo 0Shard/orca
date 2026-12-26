@@ -167,3 +167,14 @@ export function acknowledgeSessionRouteRelease(
     routes.delete(sessionId)
   }
 }
+
+export function startVoice(
+  owner: StructuredAgentSessionAdapter | null,
+  input: Parameters<NonNullable<StructuredAgentSessionAdapter['startVoiceConversation']>>[0]
+): { stop: () => void } {
+  if (owner?.startVoiceConversation) {
+    return owner.startVoiceConversation(input)
+  }
+  input.emit({ type: 'refused', reason: owner ? 'unsupported' : 'not-running' })
+  return { stop: () => {} }
+}

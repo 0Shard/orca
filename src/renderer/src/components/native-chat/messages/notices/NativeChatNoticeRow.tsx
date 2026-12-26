@@ -1,3 +1,6 @@
+import { toneClass } from './native-chat-notice-tone-class'
+import { NativeChatVoiceTranscriptLine } from '../../voice/NativeChatVoiceTranscriptLine'
+import { nativeChatVoiceTranscriptSpeaker } from '#shared/native-chat/native-chat-voice-transcript'
 import { useContext } from 'react'
 import { hostCopyStatusRowText } from '@/lib/host-copy/host-copy-text'
 import { NativeChatGoalCheckNotice } from './NativeChatGoalCheckNotice'
@@ -27,8 +30,7 @@ import { cn } from '@/lib/class-names'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
 import {
   NATIVE_CHAT_NOTICE_COPY,
-  nativeChatNoticeLook,
-  type NativeChatNoticeTone
+  nativeChatNoticeLook
 } from '../../../../../../shared/native-chat/transcript/notices/native-chat-notice'
 import { useNativeChatOrcaStopView } from './native-chat-orca-stop-context'
 import { nativeChatTranscriptUsageLimitTurnItemId } from '../../usage/native-chat-usage-limit-dock-state'
@@ -63,14 +65,6 @@ import { CODEX_BROWSER_COMPLETION_PRESENTATION } from '../../../../../../shared/
 const BOT_CONTEXT_WORDS: Record<BotContextChange, () => string> = {
   soul: () => translate('components.native-chat.botContext.soul', BOT_CONTEXT_NOTE_COPY.soul),
   memory: () => translate('components.native-chat.botContext.memory', BOT_CONTEXT_NOTE_COPY.memory)
-}
-
-function toneClass(tone: NativeChatNoticeTone): string {
-  return tone === 'warning'
-    ? 'text-chat-warning'
-    : tone === 'error'
-      ? 'text-destructive'
-      : 'text-chat-foreground-faint'
 }
 
 function planMarkdown(content: string, rowKey?: string): React.JSX.Element {
@@ -108,6 +102,10 @@ export function NativeChatNoticeRow({
   const inSubagentSheet = useContext(NativeChatInSubagentSheet)
   const orcaStopView = useNativeChatOrcaStopView()
 
+  const speaker = nativeChatVoiceTranscriptSpeaker(block.presentation)
+  if (speaker) {
+    return <NativeChatVoiceTranscriptLine speaker={speaker} text={block.text} />
+  }
   if (block.presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY) {
     return <NativeChatGoalCheckNotice text={block.text} />
   }

@@ -15,14 +15,7 @@ import { CodexStructuredSessionTeardown } from './codex-structured-session-teard
 import * as opt from '../catalog/codex-structured-session-options'
 import { CODEX_SKILLS_CHANGED_METHOD } from '../catalog/codex-skill-list'
 import * as messageOptions from '../turns/codex-structured-message-options'
-import {
-  CodexAcquisitionRegistry,
-  requireLiveCodexSession,
-  type CodexAcquisitionAttempt,
-  type CodexSession,
-  type CodexStructuredSessionAdapterDeps,
-  type CodexStructuredSessionEvent
-} from './codex-structured-session-state'
+import * as state from './codex-structured-session-state'
 import * as ev from './codex-structured-provider-events'
 import { createCodexStructuredNotificationRetry } from './codex-structured-notification-retry'
 import { acquireCodexStructuredSession } from '../acquisition/codex-structured-session-acquire'
@@ -33,12 +26,13 @@ import * as backgroundStops from '../background-work/codex-background-task-stops
 import * as prompts from '../prompts/codex-structured-prompt-ownership'
 import { renameCodexProviderSession } from './codex-provider-session-rename'
 import { approveCodexAutoReviewDenial } from './codex-auto-review-approval'
-import * as codexRewind from '../threads/codex-structured-rewind'
+import { codexRewindsForgettingVoice } from './codex-structured-rewind-voice'
+import { CodexRealtimeVoice } from '../realtime/codex-realtime-voice'
 import { codexQueueBoundaryState } from '../turns/codex-goal-turn'
 import * as turnEnd from '../turns/codex-structured-turn-end-settlement'
 import { codexAcquireFailure } from '../../app-server/codex-startup-outcome'
 import { codexSessionLaunchOutgrown } from '../launch/codex-background-compaction'
-import { openCodexStart, recoverCodexRewindAtStart } from './codex-structured-start-verdict'
+import { openCodexStart } from './codex-structured-start-verdict'
 import { CodexComposerPredictions } from '../turns/codex-composer-predictions'
 import { codexHoldsLiveProviderProcess } from './codex-live-provider-process'
 import { prepareCodexSessionDelete } from './codex-structured-session-close'
@@ -46,13 +40,14 @@ import * as cliFreshness from '../launch/codex-launched-cli-freshness'
 import { isCodexSessionAuthRetired } from '../launch/codex-auth-retirement'
 
 export class CodexStructuredSessionAdapter implements SessionAdapter {
-  private readonly sessions = new Map<string, CodexSession>()
-  private readonly acquisitions = new CodexAcquisitionRegistry()
+  private readonly sessions = new Map<string, state.CodexSession>()
+  private readonly voice = new CodexRealtimeVoice()
+  private readonly acquisitions = new state.CodexAcquisitionRegistry()
   private readonly notificationRetries: ReturnType<typeof createCodexStructuredNotificationRetry>
   private readonly teardown: CodexStructuredSessionTeardown
   private readonly predictions = new CodexComposerPredictions(this.sessions, () => this.deps)
 
-  constructor(private readonly deps: CodexStructuredSessionAdapterDeps) {
+  constructor(private readonly deps: state.CodexStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
     this.notificationRetries = createCodexStructuredNotificationRetry({
       sessionFor: (sessionId) => this.sessions.get(sessionId),
@@ -98,7 +93,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     this.sessions.get(id)?.skillReport?.pending(includeRecovery)
   refreshCommands = async (id: string) => this.sessions.get(id)?.skillReport?.refreshMenu()
 
-  readonly atRestCommands: CodexStructuredSessionAdapterDeps['atRestCommands']
+  readonly atRestCommands: state.CodexStructuredSessionAdapterDeps['atRestCommands']
 
   renameProviderSession: NonNullable<SessionAdapter['renameProviderSession']> = (input) =>
     renameCodexProviderSession({
@@ -119,6 +114,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       sessions: this.sessions,
       acquisitions: this.acquisitions,
       notificationRetries: this.notificationRetries,
+      voice: this.voice,
       deliver: (acquisition, sessionId, event, retainedBytes) =>
         this.deliver(acquisition, sessionId, event, retainedBytes),
       handleServerRequest: (id, req) =>
@@ -139,7 +135,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
 
   /** Buffers pre-publication events and drops events from superseded children. */
   private deliver(
-    acquisition: CodexAcquisitionAttempt['window'],
+    acquisition: state.CodexAcquisitionAttempt['window'],
     sessionId: string,
     event: () => unknown,
     retainedBytes?: number
@@ -159,8 +155,8 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
 
   /** Journal first so observers never see an event ahead of its durable row. */
   private emit(
-    session: CodexSession,
-    event: CodexStructuredSessionEvent
+    session: state.CodexSession,
+    event: state.CodexStructuredSessionEvent
   ): CodexJournalTranslationAdmission {
     if (event.type === 'notification') {
       turnEnd.noteCodexTurnOpened(session, event.method, event.params)
@@ -280,14 +276,16 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       ? { supported: false, reason: 'history-not-paginated' }
       : { supported: true }
 
-  prepareRewind: NonNullable<SessionAdapter['prepareRewind']> = (input) =>
-    codexRewind.prepareCodexRewind(this.session(input.sessionId), input, this.deps.requestTimeoutMs)
-
-  rewind: NonNullable<SessionAdapter['rewind']> = (input) =>
-    codexRewind.rewindCodexSession(this.session(input.sessionId), input, this.deps.requestTimeoutMs)
-
-  recoverRewind: NonNullable<SessionAdapter['recoverRewind']> = (input) =>
-    recoverCodexRewindAtStart(this.sessions, input, this.deps.requestTimeoutMs)
+  private readonly rewinds = codexRewindsForgettingVoice(
+    this.sessions,
+    this.voice,
+    () => this.deps.requestTimeoutMs
+  )
+  prepareRewind = this.rewinds.prepare
+  rewind = this.rewinds.rewind
+  startVoiceConversation = this.rewinds.startVoice
+  confirmIdle = (id: string) => this.voice.confirmIdle(id)
+  recoverRewind = this.rewinds.recover
 
   startupEnding = (id: string, generation: string) => this.acquisitions.endings.get(id, generation)
   retireStartup = (id: string, gen: string) => this.acquisitions.endings.retire(id, gen)
@@ -346,5 +344,5 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   hasOwnedAcquisition = (sessionId: string): boolean =>
     this.acquisitions.get(sessionId) !== undefined || this.sessions.has(sessionId)
 
-  private session = (id: string): CodexSession => requireLiveCodexSession(this.sessions, id)
+  private session = (id: string) => state.requireLiveCodexSession(this.sessions, id)
 }

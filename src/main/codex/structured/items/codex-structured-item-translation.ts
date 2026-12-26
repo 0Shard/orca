@@ -10,10 +10,10 @@ import {
 import {
   toolExecutionMetadata,
   toolWebSearchResults
-} from '../../../../shared/native-chat/tools/native-chat-tool-identity'
-import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { NativeChatBlock } from '../../../../shared/native-chat/native-chat-types'
-import { CODEX_ASYNC_QUESTION_TOOL } from '../../../../shared/native-chat/input/questions/codex-async-question-input'
+} from '#shared/native-chat/tools/native-chat-tool-identity'
+import type { AgentJournalItemBody } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { NativeChatBlock } from '#shared/native-chat/native-chat-types'
+import { CODEX_ASYNC_QUESTION_TOOL } from '#shared/native-chat/input/questions/codex-async-question-input'
 import { journalPayload } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import { unhandledProviderFrameJournalItem } from '../../../native-chat/agent-session-wire/providers/unhandled-provider-frame'
 import { codexDelegatedPromptBody } from './codex-delegated-prompt'
@@ -28,6 +28,7 @@ import { codexFileChangePatch } from './codex-file-change-patch'
 import { readRecord, readString, readTextContent } from '../../app-server/codex-item-field-readers'
 import type { CodexThreadItem } from './codex-thread-item-identity'
 import { journalReasoningBody } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-reasoning-row'
+import { messageText } from './codex-realtime-delegation-text'
 
 export function codexMessageBlocks(item: CodexThreadItem): NativeChatBlock[] {
   const text =
@@ -35,7 +36,7 @@ export function codexMessageBlocks(item: CodexThreadItem): NativeChatBlock[] {
       ? (readString(item, 'text') ?? readTextContent(item, 'content'))
       : readString(item, 'text')
   if (text !== null) {
-    return [{ type: 'text', text }]
+    return [{ type: 'text', text: messageText(item.type, text) }]
   }
   const content = item.content
   if (!Array.isArray(content)) {
@@ -48,7 +49,10 @@ export function codexMessageBlocks(item: CodexThreadItem): NativeChatBlock[] {
     }
     const partText = readString(part as Record<string, unknown>, 'text')
     if (partText !== null) {
-      blocks.push({ type: 'text', text: partText })
+      blocks.push({
+        type: 'text',
+        text: content.length === 1 ? messageText(item.type, partText) : partText
+      })
       continue
     }
     const record = part as Record<string, unknown>

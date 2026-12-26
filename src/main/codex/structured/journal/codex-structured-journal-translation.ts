@@ -1,3 +1,4 @@
+import { appendCodexVoiceTranscript as appendVoice } from './codex-structured-journal-voice-transcripts'
 import { CODEX_RELAY_CONTINUATION_RETIRED } from '../../app-server/codex-relay-item-continuation'
 import { retireCodexRelayContinuation } from './codex-relay-continuation-retire'
 import { CODEX_TOKEN_USAGE_METHOD } from '../background-work/codex-subagent-activity'
@@ -251,6 +252,9 @@ function createCodexTranslation(
         if (routed) {
           return publishActivity(event, routed)
         }
+      }
+      if (event.method === 'thread/realtime/item/completed') {
+        return publishActivity(event, appendVoice(deps.sink, attributionFor, event))
       }
       if (isCodexProviderRetryFrame(event)) {
         const liveRetryShown =

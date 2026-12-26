@@ -255,6 +255,7 @@ export function workerDockFixturePane(
     promptReplacesComposer?: boolean
     /** The real message box in place of the stand-in. */
     composer?: React.ReactNode
+    voice?: React.ReactNode
     /** A docked task list under the chip's row, as a chat with a plan shows it. */
     tasks?: boolean
     /** The chip drawn through its slot, with a list that can be replaced under it. */
@@ -293,6 +294,7 @@ export function workerDockFixturePane(
         )}
         <Toaster />
         <NativeChatDock>
+          {more.voice}
           {prompt ? (more.promptCard ?? <FixtureQuestionCard />) : null}
           <NativeChatComposerTrayStack>
             {prompt ? null : more.goal}

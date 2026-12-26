@@ -1,3 +1,4 @@
+import { startStructuredAgentSessionAgentForOperation } from '../startup/structured-agent-session-agent-start'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import type { StructuredAgentSessionAttachContext } from './structured-agent-session-attach-context'
 import type { AgentSessionAttachParams } from './structured-agent-session-attach'
@@ -11,6 +12,7 @@ export function structuredAgentSessionEntryDelegates(
   context: () => StructuredAgentSessionAttachContext
 ) {
   return {
+    startForVoice: (id: string) => startStructuredAgentSessionAgentForOperation(context(), id),
     attach: (
       caller: StructuredAgentSessionCaller,
       params: AgentSessionAttachParams,

@@ -1,3 +1,4 @@
+import { useCodexVoiceActions } from '../../voice/NativeChatCodexVoiceButton'
 import { NativeChatComposerDraftNotSavedIcon } from '../../drafts/NativeChatComposerDraftNotSavedIcon'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
 import { memo, useContext } from 'react'
@@ -83,7 +84,7 @@ export type NativeChatComposerActionsProps = {
 export const NativeChatComposerActions = memo(function NativeChatComposerActions({
   editSession,
   attachDisabled,
-  dictationDisabled,
+  dictationDisabled: dictationUnavailable,
   sendDisabled,
   saveReasonId,
   sendBlockedReason,
@@ -119,6 +120,11 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const sendShortcut = useAppStoreKey('settings', nativeChatSendShortcut)
   const saveReason =
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
+  const { voiceControls, dictationDisabled } = useCodexVoiceActions({
+    editing: Boolean(editSession),
+    dictationUnavailable,
+    isDictating
+  })
   const room = useContext(NativeChatRoomContext)
   const roomReplies = room?.replies
   const mode = useNativeChatPlanMode({
@@ -317,6 +323,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           }
         ]
       : []),
+    ...voiceControls,
     { id: 'dictation', priority: 2, content: dictation },
     ...(draftNotSaved
       ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]

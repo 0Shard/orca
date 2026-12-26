@@ -1,0 +1,31 @@
+name: Codex voice desktop checks
+on:
+  push:
+    branches: [ci/codex-voice-84539]
+permissions:
+  contents: read
+jobs:
+  voice:
+    if: github.repository == '0Shard/orca'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          node-version: '24'
+      - name: Test Codex voice and turn permissions
+        run: pnpm test src/main/codex/structured/threads/codex-voice.test.ts src/main/codex/structured/turns/codex-structured-turn-permission.test.ts --maxWorkers=2
+      - name: Check renderer
+        run: pnpm tc:web
+      - name: Check host
+        run: pnpm tc:node

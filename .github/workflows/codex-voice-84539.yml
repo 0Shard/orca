@@ -24,7 +24,7 @@ jobs:
           native-runtime: node
           node-version: '24'
       - name: Test Codex voice and turn permissions
-        run: pnpm test src/main/codex/structured/threads/codex-voice.test.ts src/main/codex/structured/turns/codex-structured-turn-permission.test.ts --maxWorkers=2
+        run: pnpm test src/main/codex/structured/threads/codex-voice.test.ts src/main/codex/structured/turns/codex-structured-turn-permission.test.ts src/main/native-chat/agent-session-wire/host/testing/structured-agent-session-idle-detached-job.test.ts src/shared/remote-runtime/control/remote-runtime-shared-control-relayed-stream.test.ts src/shared/remote-runtime/relay/client/relay-rpc-streams.test.ts --maxWorkers=2
       - name: Check renderer
         run: pnpm tc:web
       - name: Check host
